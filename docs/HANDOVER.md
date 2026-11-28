@@ -54,3 +54,14 @@ Four dispatcher tests passed with simulated AWS services. They exercise late res
 The renewed AWS session verified the production baseline on 28 November 2026: two ECS tasks on revision 5, encrypted PostgreSQL 16.13 with automated backup retention of zero days, an enabled five-minute checker in the production VPC, and an available NAT. The configured media bucket held two current objects totaling 708,046 bytes. The CloudFront certificate and alias cover www only. The authoritative apex nameservers are at domaincontrol.com, and this AWS account has no matching Route 53 zone. The staging state bucket variable is configured with a separate state key. Keep publishing gated while importing and reconciling pending posts.
 
 The synthetic PostgreSQL restore/import rehearsal passed in [Actions](https://github.com/marios-siatis/phrasex/actions/runs/46159888612). It used Moto for DynamoDB and KMS. The last public probes returned HTTP 200 and valid TLS for www and API health. The apex failed DNS resolution. Follow the [cutover and recovery runbook](CUTOVER.md) for production-specific checks and acceptance.
+
+Recovery rehearsal, 28 November: RDS reported the encrypted manual snapshot
+`phrasex-rehearsal-20261128` available. A separate private instance of the same
+name was requested in eu-west-2 with its own security group. Do not connect the
+publisher to this clone. Once available, enable RDS-managed credentials on the
+clone only. `serverless/recovery_inventory.py CLONE_ID CLONE_SG TASK_SUBNET`
+generates the one-shot Fargate task stack; it does not deploy it. Run the task
+with the stack's Client security group and Subnet output, public IP disabled.
+Inspect the exit code and aggregate logs before deleting the temporary stack.
+Remove the clone and its dedicated SG when recovery checks are finished. Retain
+the manual snapshot. Do not delete or modify the production instance.

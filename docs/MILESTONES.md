@@ -11,6 +11,7 @@ Status: in progress. The existing production website and publisher remain author
 
 - [ ] Inventory production DNS, certificates, current deployment, resources, schedules, media and data without exposing secrets.
 - [ ] Create an encrypted database backup, verify a restore and document rollback.
+- [x] Confirm the encrypted manual snapshot `phrasex-rehearsal-20261128` is available in eu-west-2 and initiate its isolated private restore.
 - [ ] Validate source schema, row counts, normalized email collisions and broken relationships.
 
 ## 2. Data and migration
@@ -55,7 +56,7 @@ Status: in progress. The existing production website and publisher remain author
 ## 5. Staging infrastructure and deployment
 
 - [x] Add manual staging workflow with OIDC, isolated locked state, package build, saved plan and optional apply.
-- [x] Create the GitHub staging environment. Its AWS deployment role, state bucket, configuration secret ARN and alert recipient still require configuration.
+- [x] Create the GitHub staging environment and configure its versioned state bucket. The deployment role, configuration secret ARN and alert recipient remain outstanding.
 
 - [ ] Provision isolated Lambda, HTTP API, DynamoDB, Scheduler, SQS, IAM, encryption, logging, alerting and budgets in Terraform.
 - [ ] Build staging deployment automation, secure state and secrets, and validate plans without changing production resources.

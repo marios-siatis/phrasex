@@ -35,6 +35,19 @@ ORDER BY entity;
 
 SELECT posted, count(*) AS rows FROM public.scheduledposts GROUP BY posted ORDER BY posted;
 
+SELECT 'missing_collection_owner' AS issue, count(*) AS rows
+FROM public.collections c LEFT JOIN public."Users" u ON u."Id" = c.createdbyid
+WHERE u."Id" IS NULL
+UNION ALL
+SELECT 'missing_quote_creator', count(*)
+FROM public.quoteimages q LEFT JOIN public."Users" u ON u."Id" = q.createdbyid
+WHERE q.createdbyid IS NOT NULL AND u."Id" IS NULL
+UNION ALL
+SELECT 'multiple_pending_posts_per_quote', count(*) FROM (
+    SELECT quoteimageid FROM public.scheduledposts WHERE NOT posted
+    GROUP BY quoteimageid HAVING count(*) > 1
+) duplicate_claims;
+
 SELECT 'missing_scheduled_quote' AS issue, count(*) AS rows
 FROM public.scheduledposts p LEFT JOIN public.quoteimages q ON q.id = p.quoteimageid
 WHERE q.id IS NULL
