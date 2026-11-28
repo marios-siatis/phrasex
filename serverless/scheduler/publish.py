@@ -23,14 +23,18 @@ def handler(event, context):
     now = int(time.time() * 1000)
     try:
         post = table.update_item(
-            Key=key, ConditionExpression="#s=:pending AND #v=:v AND scheduledAtEpoch<=:now",
+            Key=key, ConditionExpression=("#s=:pending AND #v=:v AND scheduledAtEpoch<=:now AND "
+                                          "(attribute_not_exists(imported) OR activated=:yes OR #v>:one)"),
             UpdateExpression="SET #s=:claimed, claimId=:c, leaseUntilEpoch=:expiry",
             ExpressionAttributeNames={"#s": "status", "#v": "version"},
             ExpressionAttributeValues={":pending": "pending", ":v": int(event["version"]), ":now": now,
-                                       ":claimed": "claimed", ":c": claim, ":expiry": now + 120000},
+                                       ":claimed": "claimed", ":c": claim, ":expiry": now + 120000,
+                                       ":yes": True, ":one": 1},
             ReturnValues="ALL_NEW")["Attributes"]
     except table.meta.client.exceptions.ConditionalCheckFailedException:
         current = table.get_item(Key=key, ConsistentRead=True).get("Item", {})
+        if current.get("imported") and current.get("version") == 1 and not current.get("activated"):
+            return
         if current.get("version") == event["version"] and current.get("status") in (
                 "claimed", "container_created", "needs_reconciliation", "pending"):
             raise RuntimeError("Scheduled publication requires recovery") from None

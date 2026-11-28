@@ -56,9 +56,22 @@ def main():
         # The only external publishing boundary is replaced by a fake Graph API.
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scheduler"))
         import publish
+        from recover import activate_import
         event = {"postId":1,"version":1}
         context = SimpleNamespace(aws_request_id="rehearsal-claim")
         with patch.dict(os.environ,TABLE=table.name,PUBLISH_ENABLED="true",KEY_ARN=key,MEDIA_URL="https://example.test/"):
+            with patch.object(publish,"graph") as graph:
+                publish.handler(event,context)
+                graph.assert_not_called()
+            client = boto3.client("dynamodb")
+            assert activate_import(table,client,1,False) == "eligible"
+            assert activate_import(table,client,1,True) == "enqueued"
+            try:
+                activate_import(table,client,1,True)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Duplicate activation succeeded")
             with patch.object(publish,"graph",side_effect=["container123","media456"]) as graph:
                 publish.handler(event,context)
                 publish.handler(event,context)
