@@ -88,6 +88,7 @@ app.MapGet("/api/images/search", (string q, PexelsClient pexels, CancellationTok
 app.MapBranding(table);
 app.MapCatalog(table);
 app.MapCollections(table);
+app.MapAdminUsers(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)

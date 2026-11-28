@@ -34,6 +34,7 @@ def records(kind, row, preferences, credentials):
         profile = item(f"USER#{ident}", "PROFILE", email=email, displayName=r["displayname"],
                        passwordHash=r["passwordhash"], isAdmin=r["isadmin"])
         profile["categoryIds"] = sorted(preferences.get(ident, []))
+        profile.update(indexPk="USER_DIRECTORY", indexSk=email)
         yield profile
         yield item("EMAIL#" + email, "USER", userId=ident)
     elif kind == "categories":

@@ -23,6 +23,8 @@ public sealed class UserRepository(IAmazonDynamoDB db, string tableName)
             ["isAdmin"] = new AttributeValue { BOOL = user.IsAdmin }
         };
         userItem["categoryIds"] = CategoryList(user.CategoryIds ?? Array.Empty<int>());
+        userItem["indexPk"] = S("USER_DIRECTORY");
+        userItem["indexSk"] = S(email);
         var emailItem = new Dictionary<string, AttributeValue>
         {
             ["pk"] = S($"EMAIL#{email}"), ["sk"] = S("USER"), ["userId"] = S(user.Id.ToString("D"))

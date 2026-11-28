@@ -43,6 +43,20 @@ resource "aws_dynamodb_table" "app" {
   point_in_time_recovery {
     enabled = true
   }
+  attribute {
+    name = "indexPk"
+    type = "S"
+  }
+  attribute {
+    name = "indexSk"
+    type = "S"
+  }
+  global_secondary_index {
+    name            = "directory"
+    hash_key        = "indexPk"
+    range_key       = "indexSk"
+    projection_type = "KEYS_ONLY"
+  }
   server_side_encryption {
     enabled = true
   }
