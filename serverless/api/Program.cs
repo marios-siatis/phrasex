@@ -23,7 +23,10 @@ var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key
 var issuer = config["Jwt:Issuer"] ?? "PhraseX";
 var audience = config["Jwt:Audience"] ?? "PhraseX.Web";
 builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
-builder.Services.AddSingleton<IAmazonDynamoDB>(_ => new AmazonDynamoDBClient());
+builder.Services.AddSingleton<IAmazonDynamoDB>(_ =>
+    builder.Environment.IsDevelopment() && config["DynamoLocalUrl"] is string endpoint
+        ? new AmazonDynamoDBClient("fixture", "fixture", new AmazonDynamoDBConfig { ServiceURL=endpoint, AuthenticationRegion="eu-west-2" })
+        : new AmazonDynamoDBClient());
 builder.Services.AddSingleton(s => new UserRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton<Amazon.KeyManagementService.IAmazonKeyManagementService>(_ => new Amazon.KeyManagementService.AmazonKeyManagementServiceClient());
 builder.Services.AddSingleton(s => new InstagramAccountRepository(s.GetRequiredService<IAmazonDynamoDB>(), table,

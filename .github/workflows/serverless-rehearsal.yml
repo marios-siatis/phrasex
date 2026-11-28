@@ -11,6 +11,9 @@ jobs:
   rehearsal:
     runs-on: ubuntu-latest
     services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ['8000:8000']
       postgres:
         image: postgres:16-alpine
         env:
@@ -48,3 +51,4 @@ jobs:
           dotnet test serverless/data-tests
           dotnet build serverless/api -c Release
           python3 serverless/test-startup.py
+          python3 serverless/test-contracts.py
