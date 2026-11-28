@@ -22,7 +22,7 @@ def rebuild(table, kms, key_arn, conn, database):
         if conn.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM public.{})").format(sql.Identifier(name))).fetchone()[0]:
             raise ValueError("Reverse destination must be empty")
 
-    def insert(name, **values):
+    def insert(name, /, **values):
         columns = [sql.Identifier(fields[name][field]) for field in values]
         statement = sql.SQL("INSERT INTO public.{} ({}) VALUES ({})").format(sql.Identifier(tables[name]),
             sql.SQL(",").join(columns), sql.SQL(",").join(sql.Placeholder() for _ in columns))
