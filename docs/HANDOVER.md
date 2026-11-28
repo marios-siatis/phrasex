@@ -41,6 +41,8 @@ The local Release smoke test verified HTTP health, PNG logo discovery and servin
 
 ## Deployment and cutover
 
+Run `sh serverless/check-production.sh` after renewing AWS authentication to capture current service revisions, encryption and backup settings, DNS, certificate configuration and HTTPS reachability. Use the actual deployed revisions when rehearsing rollback. The PR CI rehearsal restores a disposable PostgreSQL fixture to a fresh database and imports it twice against simulated AWS services before checking field equality, protected tokens and unexpected destination records.
+
 Use `python serverless/scheduler/recover.py --replay-outbox` to inspect pending intents after stream expiry. For an expired publisher claim, use `--reconcile-post ID`. Supply the staging dispatcher environment for replay, or `TABLE` and `KEY_ARN` for post recovery, with a scoped operations role. Add `--execute` after reviewing the dry run. A PUBLISHED container records a confirmed outcome. Cases without conclusive evidence remain queued for operator review. Recovery uses read-only Graph requests.
 
 Four dispatcher tests passed with simulated AWS services. They exercise late rescheduling, retry after a Scheduler failure, replay of an acknowledged schedule and cancellation of an already removed schedule.
