@@ -19,4 +19,6 @@ python migration/import_data.py apply --key-arn "$STAGING_ACCOUNT_KEY_ARN"
 python migration/import_data.py verify --key-arn "$STAGING_ACCOUNT_KEY_ARN"
 ```
 
+For larger snapshots, pass `--checkpoint /private/recovery/import.sqlite` to apply and reuse that file after an interruption. Use a restricted directory outside the repository. It contains key and value digests scoped to the destination table incarnation and KMS key. Keep the restore immutable during import. Verify always reads the complete source and destination independently of checkpoints.
+
 Use the staging credential KMS key and the same AWS region as Terraform. Import retains the source IDs and publication status. Replaying checks existing mapped values before inserting missing rows. Imported posts have no schedule intents until the cutover publisher handover. Verification currently compares source-derived items. Independent destination counts, backup restore and end-to-end reconciliation are tracked in the milestone checklist.

@@ -6,6 +6,8 @@ every mapped source field against its stored value, including protected tokens.
 """
 import argparse
 import hashlib
+import json
+import os
 import sqlite3
 from datetime import timezone
 from decimal import Decimal
@@ -130,6 +132,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["dry-run", "apply", "verify"])
     parser.add_argument("--key-arn")
+    parser.add_argument("--checkpoint", help="Local resume file for an immutable source snapshot and isolated staging table")
     args = parser.parse_args()
     live = args.mode != "dry-run"
     if live and not args.key_arn:
@@ -137,6 +140,21 @@ def main():
     table = boto3.resource("dynamodb").Table("phrasex-staging-serverless") if live else None
     kms = boto3.client("kms") if live else None
     manifest = Manifest()
+    checkpoint = None
+    if args.checkpoint:
+        if args.mode != "apply":
+            parser.error("Checkpoints are used only during apply")
+        descriptor = os.open(args.checkpoint, os.O_RDWR | os.O_CREAT, 0o600)
+        os.close(descriptor)
+        checkpoint = sqlite3.connect(args.checkpoint)
+        checkpoint.execute("CREATE TABLE IF NOT EXISTS completed (key BLOB PRIMARY KEY, value BLOB)")
+        checkpoint.execute("CREATE TABLE IF NOT EXISTS target (id TEXT PRIMARY KEY)")
+        identity = f"{table.table_arn}:{table.creation_date_time.isoformat()}:{args.key_arn}"
+        previous = checkpoint.execute("SELECT id FROM target").fetchone()
+        if previous and previous[0] != identity:
+            raise ValueError("Checkpoint belongs to a different staging table or KMS key")
+        checkpoint.execute("INSERT OR IGNORE INTO target VALUES (?)",(identity,))
+        checkpoint.commit()
 
     def credentials(ident, r):
         result = item(f"INSTAGRAM#{ident}", "CREDENTIALS")
@@ -194,12 +212,27 @@ def main():
                         key = {f:record[f] for f in ("pk","sk")}
                         manifest.add(**key)
                         if live:
+                            track = checkpoint is not None and key["sk"] != "CREDENTIALS"
+                            if track:
+                                digest = hashlib.sha256(json.dumps(record, sort_keys=True,default=str).encode()).digest()
+                                key_digest = Manifest.digest(**key)
+                                done = checkpoint.execute("SELECT value FROM completed WHERE key=?",(key_digest,)).fetchone()
+                                if done:
+                                    if done[0] != digest:
+                                        raise ValueError("Source changed since checkpoint")
+                                    continue
                             existing = table.get_item(Key=key, ConsistentRead=True).get("Item")
                             if existing is None and args.mode == "apply":
                                 table.put_item(Item=record, ConditionExpression="attribute_not_exists(pk)")
                             elif existing != record:
                                 raise ValueError(f"Destination mismatch in {kind}")
+                            if track:
+                                checkpoint.execute("INSERT INTO completed VALUES (?,?)",(key_digest,digest))
                     count += 1
+                    if checkpoint is not None and count % 100 == 0:
+                        checkpoint.commit()
+            if checkpoint is not None:
+                checkpoint.commit()
             print(kind, count)
         manifest.check_links()
         if args.mode == "verify":

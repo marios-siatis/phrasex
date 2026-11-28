@@ -10,8 +10,8 @@ import import_data
 from reverse import rebuild
 
 
-def run(mode, key):
-    with patch.object(sys, "argv", ["import_data.py", mode, "--key-arn", key]):
+def run(mode, key, *extra):
+    with patch.object(sys, "argv", ["import_data.py", mode, "--key-arn", key, *extra]):
         import_data.main()
 
 
@@ -25,8 +25,11 @@ def main():
             AttributeDefinitions=[{"AttributeName":k,"AttributeType":"S"} for k in ("pk","sk")])
         key = boto3.client("kms").create_key()["KeyMetadata"]["Arn"]
         run("dry-run", key)
-        run("apply", key)
-        run("apply", key)
+        import tempfile
+        with tempfile.TemporaryDirectory() as scratch:
+            checkpoint = os.path.join(scratch,"checkpoint.sqlite")
+            run("apply", key, "--checkpoint",checkpoint)
+            run("apply", key, "--checkpoint",checkpoint)
         run("verify", key)
         credentials = table.get_item(Key={"pk":"INSTAGRAM#1","sk":"CREDENTIALS"})["Item"]
         assert bytes(credentials["accessToken"]) != b"fake-access"
