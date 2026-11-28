@@ -18,8 +18,10 @@ for host in phrasex.com www.phrasex.com api.phrasex.com; do
   dig +noall +answer "$host" A
   dig +noall +answer "$host" AAAA
 done
+failed=0
 for url in https://phrasex.com https://www.phrasex.com https://api.phrasex.com/health; do
   curl --fail --silent --show-error --location --max-redirs 5 --max-time 20 \
     --proto '=https' --proto-redir '=https' -o /dev/null \
-    -w '%{url_effective} HTTP %{http_code} TLS verification %{ssl_verify_result}\n' "$url"
+    -w '%{url_effective} HTTP %{http_code} TLS verification %{ssl_verify_result}\n' "$url" || failed=1
 done
+exit "$failed"
