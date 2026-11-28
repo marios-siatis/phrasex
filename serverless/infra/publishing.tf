@@ -12,6 +12,7 @@ resource "aws_kms_key" "accounts" {
   tags                = local.tags
 }
 data "archive_file" "worker" {
+  excludes    = ["test_worker.py", "__pycache__"]
   type        = "zip"
   source_dir  = "${path.module}/../scheduler"
   output_path = "${path.module}/.terraform/schedule-worker.zip"

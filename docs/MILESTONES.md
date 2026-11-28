@@ -35,6 +35,8 @@ Status: in progress. The existing production website and publisher remain author
 
 ## 4. Scheduled publishing
 
+- [x] Test the dispatcher with simulated overdue schedules, repeated delivery, Scheduler failure and cancellation.
+
 - [x] Implement versioned create, reschedule and cancellation transactions and a DynamoDB Streams dispatcher for one-time schedules.
 - [x] Validate staging Terraform for dispatch, Lambda invocation, encrypted account access and failure destinations.
 - [ ] Exercise the deployed dispatcher, publisher and recovery path using a restored staging dataset.

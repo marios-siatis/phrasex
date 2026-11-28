@@ -31,6 +31,7 @@ dotnet test serverless/data-tests
 dotnet build serverless/api -c Release
 python3 serverless/test-startup.py
 python3 -m unittest discover -s serverless/migration
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s serverless/scheduler
 node --test serverless/publisher/state.test.js
 terraform -chdir=serverless/infra init -backend=false -input=false
 terraform -chdir=serverless/infra validate
@@ -39,6 +40,8 @@ terraform -chdir=serverless/infra validate
 The local Release smoke test verified HTTP health, PNG logo discovery and serving, and anonymous HTTP 401 responses for profiles, collections, admin users and Instagram accounts. Eight .NET data tests, five migration mapping/manifest tests and three publisher state tests passed in development. Terraform validated. These checks use local code and mocked services. End-to-end staging acceptance is open.
 
 ## Deployment and cutover
+
+Four dispatcher tests passed with simulated AWS services. They exercise late rescheduling, retry after a Scheduler failure, replay of an acknowledged schedule and cancellation of an already removed schedule.
 
 The last authenticated AWS inventory attempt returned an expired session. Renew with `aws login`, verify the intended account and region, then follow the staging workflow setup. Store credentials in the configured secret. Use staging-only Instagram callbacks and data. Keep `publish_enabled=false` during import. Pending imported posts require a reconciled activation step before enabling the replacement publisher.
 
