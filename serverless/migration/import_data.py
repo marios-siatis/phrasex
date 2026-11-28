@@ -1,0 +1,134 @@
+"""Import a restored PhraseX PostgreSQL snapshot into the isolated staging table.
+
+Set PG* connection settings and AWS_REGION in the environment. The default mode
+checks source mappings. Apply performs conditional inserts. Verify compares
+every mapped source field against its stored value, including protected tokens.
+"""
+import argparse
+from datetime import timezone
+from decimal import Decimal
+
+
+def utc(value):
+    value = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def encode(value):
+    if hasattr(value, "tzinfo"):
+        return utc(value).isoformat()
+    if isinstance(value, (bool, int, str, Decimal)) or value is None:
+        return value
+    return str(value)
+
+
+def item(pk, sk, **fields):
+    return dict(pk=pk, sk=sk, **{k: encode(v) for k, v in fields.items()})
+
+
+def records(kind, row, preferences, credentials):
+    r = {k.lower(): v for k, v in row.items()}
+    ident = r.get("id")
+    if kind == "users":
+        email = r["email"].strip().lower()
+        profile = item(f"USER#{ident}", "PROFILE", email=email, displayName=r["displayname"],
+                       passwordHash=r["passwordhash"], isAdmin=r["isadmin"])
+        profile["categoryIds"] = sorted(preferences.get(ident, []))
+        yield profile
+        yield item("EMAIL#" + email, "USER", userId=ident)
+    elif kind == "categories":
+        yield item("CATEGORIES", f"CATEGORY#{ident:010}", name=r["name"])
+    elif kind == "collections":
+        yield item(f"USER#{r['createdbyid']}", f"COLLECTION#{ident}", name=r["name"], createdAt=r["createdat"])
+    elif kind == "collectionquoteimages":
+        yield item(f"USER#{r['owner']}#COLLECTION#{r['collectionsid']}", f"IMAGE#{r['quoteimagesid']}")
+    elif kind == "quoteimagetags":
+        yield item(f"QUOTE#{r['quoteimagesid']}", f"TAG#{r['tagsid']}")
+        yield item(f"TAG#{r['tagsid']}", f"QUOTE#{r['quoteimagesid']}")
+    elif kind == "instagramaccounts":
+        yield item(f"INSTAGRAM#{ident}", "META", instagramUserId=r["instagramuserid"], displayName=r["displayname"], createdAt=r["createdat"])
+        yield item(f"INSTAGRAM_USER#{r['instagramuserid']}", "ACCOUNT", accountId=ident)
+        yield credentials(ident, r)
+    elif kind == "scheduledposts":
+        yield item(f"POST#{ident}", "META", version=1, status="published" if r["posted"] else "pending",
+                   scheduledAtEpoch=int(utc(r["scheduledat"]).timestamp()*1000), createdAt=r["createdat"],
+                   instagramAccountId=r["instagramaccountid"], quoteImageId=r["quoteimageid"], mediaId=r["instagrammediaid"])
+    elif kind == "quoteimages":
+        yield item(f"QUOTE#{ident}", "META", quote=r["quote"], author=r["author"], category=r["category"],
+                   sourceImageUrl=r["sourceimageurl"], finalImageUrl=r["finalimageurl"], attribution=r["attribution"],
+                   logoName=r["logoname"], createdAt=r["createdat"], createdById=r["createdbyid"])
+    elif kind in ("tags", "sitebrandings", "textquotes"):
+        yield item(kind.upper(), str(ident), **{k:v for k,v in r.items() if k != "id"})
+    else:
+        raise ValueError("Unsupported source table")
+
+
+def main():
+    import boto3
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg import sql
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["dry-run", "apply", "verify"])
+    parser.add_argument("--key-arn")
+    args = parser.parse_args()
+    live = args.mode != "dry-run"
+    if live and not args.key_arn:
+        parser.error("--key-arn is required for apply or verify")
+    table = boto3.resource("dynamodb").Table("phrasex-staging-serverless") if live else None
+    kms = boto3.client("kms") if live else None
+
+    def credentials(ident, r):
+        result = item(f"INSTAGRAM#{ident}", "CREDENTIALS")
+        ctx = dict(Application="PhraseX", Purpose="InstagramCredential", AccountId=str(ident))
+        existing = table.get_item(Key=result, ConsistentRead=True).get("Item") if live else None
+        for field in ("accessToken", "refreshToken"):
+            token = r[field.lower()]
+            if not token:
+                if field == "accessToken":
+                    raise ValueError("Missing access credential")
+                continue
+            if existing and field in existing:
+                blob = bytes(existing[field])
+                if kms.decrypt(KeyId=args.key_arn, CiphertextBlob=blob, EncryptionContext=ctx)["Plaintext"] != token.encode():
+                    raise ValueError("Credential mismatch")
+                result[field] = blob
+            elif args.mode == "apply":
+                result[field] = kms.encrypt(KeyId=args.key_arn, Plaintext=token.encode(), EncryptionContext=ctx)["CiphertextBlob"]
+            elif args.mode == "verify":
+                raise ValueError("Missing destination credential")
+        return result
+
+    with psycopg.connect(row_factory=dict_row) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        names = {r["table_name"].lower():r["table_name"] for r in conn.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema='public'")}
+        preferences = {}
+        for row in conn.execute(sql.SQL("SELECT * FROM public.{}").format(sql.Identifier(names["appusercategory"]))):
+            row = {k.lower():v for k,v in row.items()}
+            preferences.setdefault(row["appuserid"], []).append(row["categoriesid"])
+        for kind in ("users","categories","tags","quoteimages","textquotes","sitebrandings","instagramaccounts",
+                     "scheduledposts","quoteimagetags","collections","collectionquoteimages"):
+            query = sql.SQL("SELECT * FROM public.{}").format(sql.Identifier(names[kind]))
+            if kind == "collectionquoteimages":
+                query = sql.SQL("SELECT r.*, c.createdbyid AS owner FROM public.collectionquoteimages r LEFT JOIN public.collections c ON c.id=r.collectionsid")
+            count = 0
+            with conn.cursor(name="source_rows") as cursor:
+                cursor.execute(query)
+                for row in cursor:
+                    if kind == "collectionquoteimages" and row["owner"] is None:
+                        raise ValueError("Orphan collection membership")
+                    for record in records(kind, row, preferences, credentials):
+                        key = {f:record[f] for f in ("pk","sk")}
+                        if live:
+                            existing = table.get_item(Key=key, ConsistentRead=True).get("Item")
+                            if existing is None and args.mode == "apply":
+                                table.put_item(Item=record, ConditionExpression="attribute_not_exists(pk)")
+                            elif existing != record:
+                                raise ValueError(f"Destination mismatch in {kind}")
+                    count += 1
+            print(kind, count)
+
+
+if __name__ == "__main__":
+    main()

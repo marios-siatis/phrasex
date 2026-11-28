@@ -1,17 +1,20 @@
-# Serverless staging foundation
+# PhraseX staging
 
-This isolated Terraform project defines a staging DynamoDB table, Scheduler group and encrypted failure queue. It does not deploy an API or publisher, migrate data, change DNS, or connect to existing production resources. It is not a working replacement for the existing application.
+The .NET Lambda API supports membership, preferences and Pexels search. Scheduled-post writes in the data library enqueue versioned Scheduler operations in the same DynamoDB transaction. The stream dispatcher creates one-time schedules, and the publisher reads the saved image and decrypts the account credential at execution. Staging defaults to a closed publishing gate. Failed or ambiguous publications require review of the post, container ID and failure queue before another attempt.
 
-Use a dedicated remote Terraform state with locking and access controls before deployment. DynamoDB point-in-time recovery has an ongoing cost. Review `terraform plan` and the AWS account before applying. Never use the existing production state for this project.
+## Deployment
 
-Implementation and cutover dependencies are documented in `docs/serverless-migration.md`.
+Configure the GitHub staging environment with secret `STAGING_DEPLOY_ROLE_ARN` and variables `STAGING_STATE_BUCKET` and `STAGING_API_SECRET_ARN`. Use a versioned S3 state bucket and a staging Secrets Manager JSON secret containing the `Jwt` configuration object (Key, Issuer, Audience) and the `Pexels` object (ApiKey). Run the Serverless staging workflow manually to review the plan. Select the apply input to deploy staging.
 
-`inventory.sql` provides aggregate counts and basic scheduled-post relationship checks without printing records, credentials, or tokens. Run it on a restored snapshot or through a read-only database role with `psql -X -f serverless/inventory.sql`; configure the connection via standard PostgreSQL environment variables or a protected service file. Compare the live schema first: deployments may differ from this repository. It does not export or back up data and does not yet enumerate the EF-managed user/category join tables.
+## Data rehearsal
 
-`data/` contains an initial user repository. It stores the existing password hash unchanged and enforces normalized email uniqueness through a DynamoDB transaction. It is not wired into the existing API. Existing emails must be checked for collisions under trimming and invariant lowercasing before any import.
+Use a restored PostgreSQL snapshot with a read-only role. Configure its connection through libpq environment variables or a protected service file. In an isolated Python environment install `migration/requirements.txt`. From this directory run
 
-The initial collection repository lists records and image memberships by owner with pagination and uses transactional ownership checks when adding or removing an image. The API must derive the owner from the authenticated identity; the repository is not an authorization boundary by itself. Image existence checks, collection deletion and migration are not implemented yet.
+```sh
+psql -X -f inventory.sql
+python migration/import_data.py dry-run
+python migration/import_data.py apply --key-arn "$STAGING_ACCOUNT_KEY_ARN"
+python migration/import_data.py verify --key-arn "$STAGING_ACCOUNT_KEY_ARN"
+```
 
-`publisher/state.js` defines preliminary publisher state transitions and can be checked with `node --test serverless/publisher/state.test.js`. It is not yet a publisher: it has no durable conditional writes, scheduler integration, Instagram calls, or reconciliation implementation.
-
-`data/TokenProtector.cs` provides KMS encryption bound to an Instagram account ID through encryption context. It is not connected to an account repository or deployed key policy. KMS request and key charges must be included in the revised estimate before use.
+Use the staging credential KMS key and the same AWS region as Terraform. Import retains the source IDs and publication status. Replaying checks existing mapped values before inserting missing rows. Imported posts have no schedule intents until the cutover publisher handover. Verification currently compares source-derived items. Independent destination counts, backup restore and end-to-end reconciliation are tracked in the milestone checklist.

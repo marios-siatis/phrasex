@@ -10,12 +10,17 @@ Status: in progress. The existing production website and publisher remain author
 
 ## 2. Data and migration
 
+- [x] Add source mapping and a repeatable import command with conditional writes, encrypted credential handling and per-source-item comparison.
+- [ ] Check destination-only records, run restore reconciliation and rehearse rollback.
+
 - [ ] Complete DynamoDB repositories, indexes, pagination, ownership checks and transactional uniqueness for every current entity and relationship.
 - [ ] Integrate encrypted Instagram credentials with restricted key access and rotation.
 - [ ] Implement an idempotent migration with dry run, checkpoints, stable IDs and reconciliation, including password hashes and publication history.
 - [ ] Test migration using representative restored data and verify counts, ownership, relationships and media references.
 
 ## 3. Serverless API
+
+- [x] Compile staging HTTP API routes for login, registration, profiles, categories, Pexels search and health.
 
 - [ ] Replace PostgreSQL dependencies and startup schema creation with DynamoDB access.
 - [ ] Preserve authentication, profiles, categories, search, image composition, branding, collections, user administration and Instagram OAuth.
@@ -34,6 +39,8 @@ Status: in progress. The existing production website and publisher remain author
 - [ ] Test duplicate deliveries, concurrent edits, partial failures, retry and recovery; coordinate any real publication separately.
 
 ## 5. Staging infrastructure and deployment
+
+- [x] Add manual staging workflow with OIDC, isolated locked state, package build, saved plan and optional apply.
 
 - [ ] Provision isolated Lambda, HTTP API, DynamoDB, Scheduler, SQS, IAM, encryption, logging, alerting and budgets in Terraform.
 - [ ] Build staging deployment automation, secure state and secrets, and validate plans without changing production resources.
