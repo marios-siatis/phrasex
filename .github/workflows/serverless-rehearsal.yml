@@ -1,0 +1,48 @@
+name: Serverless migration rehearsal
+on:
+  pull_request:
+    paths:
+      - 'serverless/**'
+      - 'api/ImageComposer.cs'
+      - '.github/workflows/serverless-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      AWS_DEFAULT_REGION: eu-west-2
+      PYTHONDONTWRITEBYTECODE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r serverless/migration/requirements.txt 'moto[dynamodb,kms]>=5,<6'
+          createdb phrasex_ci_source
+          psql -X -v ON_ERROR_STOP=1 -d phrasex_ci_source -f serverless/migration/fixture.sql
+          pg_dump -Fc -d phrasex_ci_source -f "$RUNNER_TEMP/fixture.dump"
+          createdb phrasex_ci_restore
+          pg_restore --exit-on-error -d phrasex_ci_restore "$RUNNER_TEMP/fixture.dump"
+          PGDATABASE=phrasex_ci_restore python serverless/migration/rehearse.py
+          python -m unittest discover -s serverless/migration
+          python -m unittest discover -s serverless/scheduler
+          node --test serverless/publisher/state.test.js
+      - run: |
+          dotnet test serverless/data-tests
+          dotnet build serverless/api -c Release
+          python3 serverless/test-startup.py
