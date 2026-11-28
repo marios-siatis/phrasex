@@ -1,5 +1,7 @@
 # PhraseX serverless migration milestones
 
+See [HANDOVER.md](HANDOVER.md) for the PR, verification commands, current coverage and next engineering tasks.
+
 Status: in progress. The existing production website and publisher remain authoritative until a verified cutover. An unchecked item is not complete or production-ready.
 
 ## 1. Inventory and recovery

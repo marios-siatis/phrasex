@@ -1,0 +1,45 @@
+# PhraseX serverless migration handover
+
+Updated 28 November 2026. Development takes place on `serverless-staging-migration` in [draft PR 49](https://github.com/marios-siatis/phrasex/pull/49), targeting `dev`. Start from the remote PR head. The older `change-infra-tolower-cost` branch includes unrelated production changes and a Terraform provider binary.
+
+## Start here
+
+Use `git fetch origin` and `git switch serverless-staging-migration` in a clean clone. Read [the acceptance checklist](MILESTONES.md) and [the staging instructions](../serverless/README.md). Keep this file current when changing a data key, an API contract, a deployment prerequisite, or a verification result.
+
+| Area | Implemented in the PR | Verification still needed |
+| --- | --- | --- |
+| Accounts and profiles | Registration and login using ASP.NET password hashes, unique email reservations, category preferences and live admin checks | Sign in with an imported user; verify role revocation and category selection through React |
+| Website and catalogue | Branding reads and admin updates, packaged logos, Pexels search, indexed substring search over migrated image quotes, owner-scoped collections | Compare responses, search ordering, memberships and branding with the source snapshot |
+| Instagram | Account registration and listing, account-bound KMS encryption, one-use OAuth state, callback and credential replacement | Staging callback registration, token lifetime and rotation, disconnect behavior and controlled external publishing |
+| Scheduling | Versioned post writes and cancellation, stream outbox, dispatcher, one-time schedules, worker claims, container and media ID persistence, failure destinations | Connect admin scheduling routes; reconcile expired claims and ambiguous Graph responses; replay failed intents; verify a single active publisher |
+| Migration | Source mapper, conditional inserts, encrypted credentials, field comparison and destination key reconciliation | Representative PostgreSQL restore and DynamoDB rehearsal, source schema compatibility, interruption/restart, measured index size and import cost |
+| Infrastructure | Isolated staging Lambda and HTTP API, DynamoDB, KMS, Scheduler, failure queue, alarms and budgets. Manual GitHub staging workflow | Apply and smoke-test in the intended account, confirm alert subscription, measure latency and costs |
+
+## Next engineering tasks
+
+1. Port the admin quote studio from `api/PhraseXController.cs`. Reuse `api/ImageComposer.cs`, package the Bodoni font, preserve duplicate detection, CSV import, tags and force-save behavior. Make new rendered objects readable by Instagram. Implement catalogue index updates and cleanup for quote creation and deletion.
+2. Connect scheduled-post and account deletion routes to the staging data layer. Preserve the existing create-or-reschedule behavior and account/image relationships. Implement recovery for abandoned claims and expired stream records. Keep an ambiguous post out of automatic republication while its remote outcome is unresolved.
+3. Run authenticated tests against staging or DynamoDB Local. Exercise cross-user collection access, admin demotion, schedule edits during delivery, retries, imported passwords and image rendering. Capture results alongside the relevant checklist items.
+4. Rehearse restore and rollback using a frozen dataset. Decide how writes accepted after cutover will be exported back to PostgreSQL and test that procedure before switching traffic.
+
+## Reproduce local verification
+
+Run from the repository root with the .NET 8 SDK, Python 3, Node and Terraform. The startup test binds loopback port 5198 and stops the child API process on exit.
+
+```sh
+dotnet test serverless/data-tests
+dotnet build serverless/api -c Release
+python3 serverless/test-startup.py
+python3 -m unittest discover -s serverless/migration
+node --test serverless/publisher/state.test.js
+terraform -chdir=serverless/infra init -backend=false -input=false
+terraform -chdir=serverless/infra validate
+```
+
+The local Release smoke test verified HTTP health, PNG logo discovery and serving, and anonymous HTTP 401 responses for profiles, collections, admin users and Instagram accounts. Eight .NET data tests, five migration mapping/manifest tests and three publisher state tests passed in development. Terraform validated. These checks use local code and mocked services. End-to-end staging acceptance is open.
+
+## Deployment and cutover
+
+The last authenticated AWS inventory attempt returned an expired session. Renew with `aws login`, verify the intended account and region, then follow the staging workflow setup. Store credentials in the configured secret. Use staging-only Instagram callbacks and data. Keep `publish_enabled=false` during import. Pending imported posts require a reconciled activation step before enabling the replacement publisher.
+
+The last public DNS lookup found `www.phrasex.com` pointing to CloudFront and `api.phrasex.com` to the existing ALB. Apex HTTPS availability and certificate coverage remain open. Verify all three hosts independently. Production still uses the existing deployment. Retiring ECS, RDS, ALB or NAT requires verified backups, a successful rollback rehearsal, the acceptance window and the explicit retirement decision recorded in the checklist.
