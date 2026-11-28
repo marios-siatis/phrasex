@@ -23,6 +23,8 @@ Status: in progress. The existing production website and publisher remain author
 
 ## 3. Serverless API
 
+- [x] Connect staging studio submission, CSV import, duplicate detection and media storage. Exercise the shared renderer locally with a packaged logo and font.
+
 - [x] Compile staging HTTP API routes for login, registration, profiles, categories, Pexels search and health.
 - [x] Implement branding reads, admin-only branding updates and packaged logo serving.
 - [x] Wire authenticated collection list, create, detail, delete and membership operations.

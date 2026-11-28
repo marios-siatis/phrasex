@@ -65,8 +65,12 @@ public class ImageComposer(
 
         FontFamily font = default;
 
+        var bundledFont = Path.Combine(AppContext.BaseDirectory, "fonts", "BodoniModa.ttf");
+        if (File.Exists(bundledFont))
+            font = new FontCollection().Add(bundledFont);
         foreach (var preferredFont in preferredFonts)
         {
+            if (!font.Equals(default(FontFamily))) break;
             var candidate = SystemFonts.Collection.Families
                 .FirstOrDefault(
                     f => string.Equals(
@@ -74,14 +78,14 @@ public class ImageComposer(
                         preferredFont,
                         StringComparison.OrdinalIgnoreCase));
 
-            if (!string.IsNullOrEmpty(candidate.Name))
+            if (!candidate.Equals(default(FontFamily)))
             {
                 font = candidate;
                 break;
             }
         }
 
-        if (string.IsNullOrEmpty(font.Name))
+        if (font.Equals(default(FontFamily)))
         {
             throw new InvalidOperationException(
                 "No system font is available for rendering.");
@@ -89,13 +93,11 @@ public class ImageComposer(
 
         // Bodoni Moda doesn't expose a separate SemiBold FontStyle
         // through ImageSharp's standard FontStyle enum, so Bold is used.
-        var quoteFont = SystemFonts.CreateFont(
-            font.Name,
+        var quoteFont = font.CreateFont(
             68,
             FontStyle.Bold);
 
-        var authorFont = SystemFonts.CreateFont(
-            font.Name,
+        var authorFont = font.CreateFont(
             58,
             FontStyle.Bold);
 
@@ -143,6 +145,8 @@ public class ImageComposer(
             _environment.ContentRootPath,
             "logos",
             safeLogoName);
+        if (!File.Exists(logoFile))
+            logoFile = Path.Combine(AppContext.BaseDirectory, "logos", safeLogoName);
 
         if (!File.Exists(logoFile))
         {
@@ -293,7 +297,8 @@ public class ImageComposer(
                 },
                 ct);
 
-            return $"https://{bucket}.s3.amazonaws.com/{key}";
+            var mediaBase = configuration["Storage:PublicBaseUrl"]?.TrimEnd('/');
+            return mediaBase is null ? $"https://{bucket}.s3.amazonaws.com/{key}" : $"{mediaBase}/{key}";
         }
 
         var local =

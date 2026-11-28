@@ -32,6 +32,8 @@ builder.Services.AddSingleton(s => new CollectionRepository(s.GetRequiredService
 builder.Services.AddSingleton(s => new CategoryRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton<PasswordHasher<StoredUser>>();
 builder.Services.AddHttpClient<PexelsClient>();
+builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(_ => new Amazon.S3.AmazonS3Client());
+builder.Services.AddHttpClient<ImageComposer>().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
     options.TokenValidationParameters = new TokenValidationParameters {
         ValidIssuer = issuer, ValidAudience = audience, IssuerSigningKey = signingKey,
@@ -93,6 +95,7 @@ app.MapCatalog(table);
 app.MapCollections(table);
 app.MapAdminUsers(table);
 app.MapInstagram(table);
+app.MapStudio(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)

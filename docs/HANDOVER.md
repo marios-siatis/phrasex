@@ -17,7 +17,7 @@ Use `git fetch origin` and `git switch serverless-staging-migration` in a clean 
 
 ## Next engineering tasks
 
-1. Port the admin quote studio from `api/PhraseXController.cs`. Reuse `api/ImageComposer.cs`, package the Bodoni font, preserve duplicate detection, CSV import, tags and force-save behavior. Make new rendered objects readable by Instagram. Implement catalogue index updates and cleanup for quote creation and deletion.
+1. Exercise the new studio endpoints with React in staging. Image creation, similarity checks, force-save, CSV import, tags and catalogue indexing now use the staging API. A local rendering test with a fixture photo produced a 1080×1350 JPEG using the packaged font and logo. Verify the CloudFront media URL from Instagram, benchmark synchronous render and indexing time against the HTTP API timeout, and add recovery for partially written index rows and generated objects.
 2. Connect scheduled-post and account deletion routes to the staging data layer. Preserve the existing create-or-reschedule behavior and account/image relationships. Implement recovery for abandoned claims and expired stream records. Keep an ambiguous post out of automatic republication while its remote outcome is unresolved.
 3. Run authenticated tests against staging or DynamoDB Local. Exercise cross-user collection access, admin demotion, schedule edits during delivery, retries, imported passwords and image rendering. Capture results alongside the relevant checklist items.
 4. Rehearse restore and rollback using a frozen dataset. Decide how writes accepted after cutover will be exported back to PostgreSQL and test that procedure before switching traffic.
