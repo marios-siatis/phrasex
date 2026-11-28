@@ -46,6 +46,7 @@ jobs:
           PGDATABASE=phrasex_ci_restore python serverless/migration/rehearse.py
           psql -X -v ON_ERROR_STOP=1 -d phrasex_ci_restore -f serverless/inventory.sql
           python -m unittest discover -s serverless/migration
+          python -m unittest discover -s serverless -p test_recovery_inventory.py
           python -m unittest discover -s serverless/scheduler
           node --test serverless/publisher/state.test.js
       - run: |
