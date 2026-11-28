@@ -41,6 +41,8 @@ The local Release smoke test verified HTTP health, PNG logo discovery and servin
 
 ## Deployment and cutover
 
+Use `python serverless/scheduler/recover.py --replay-outbox` to inspect pending intents after stream expiry. For an expired publisher claim, use `--reconcile-post ID`. Supply the staging dispatcher environment for replay, or `TABLE` and `KEY_ARN` for post recovery, with a scoped operations role. Add `--execute` after reviewing the dry run. A PUBLISHED container records a confirmed outcome. Cases without conclusive evidence remain queued for operator review. Recovery uses read-only Graph requests.
+
 Four dispatcher tests passed with simulated AWS services. They exercise late rescheduling, retry after a Scheduler failure, replay of an acknowledged schedule and cancellation of an already removed schedule.
 
 The last authenticated AWS inventory attempt returned an expired session. Renew with `aws login`, verify the intended account and region, then follow the staging workflow setup. Store credentials in the configured secret. Use staging-only Instagram callbacks and data. Keep `publish_enabled=false` during import. Pending imported posts require a reconciled activation step before enabling the replacement publisher.
