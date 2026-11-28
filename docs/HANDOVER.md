@@ -24,6 +24,8 @@ Use `git fetch origin` and `git switch serverless-staging-migration` in a clean 
 
 ## Reproduce local verification
 
+The [full CI rehearsal](https://github.com/marios-siatis/phrasex/actions/runs/46160702457) passed on commit `03bc8cf`. It exercised PostgreSQL dump and restore, checkpoint replay, rollback of a post-import edit, duplicate publisher delivery, authenticated HTTP requests against DynamoDB Local, JPEG rendering and the React production build.
+
 Run from the repository root with the .NET 8 SDK, Python 3, Node and Terraform. The startup test binds loopback port 5198 and stops the child API process on exit.
 
 ```sh
@@ -40,6 +42,8 @@ terraform -chdir=serverless/infra validate
 The local Release smoke test verified HTTP health, PNG logo discovery and serving, and anonymous HTTP 401 responses for profiles, collections, admin users and Instagram accounts. Eight .NET data tests, five migration mapping/manifest tests and three publisher state tests passed in development. Terraform validated. These checks use local code and mocked services. End-to-end staging acceptance is open.
 
 ## Deployment and cutover
+
+The GitHub environment `staging` exists. Configure its secret `STAGING_DEPLOY_ROLE_ARN` and variables `STAGING_STATE_BUCKET`, `STAGING_API_SECRET_ARN` and `STAGING_ALERT_EMAIL`. The live inventory, encrypted RDS restore, staging measurements and apex DNS remain open. For interrupted studio indexing, inspect `python serverless/migration/recover_studio.py` and replay the listed quote UUID with `--id UUID --execute`.
 
 Run `sh serverless/check-production.sh` after renewing AWS authentication to capture current service revisions, encryption and backup settings, DNS, certificate configuration and HTTPS reachability. Use the actual deployed revisions when rehearsing rollback. The PR CI rehearsal restores a disposable PostgreSQL fixture to a fresh database and imports it twice against simulated AWS services before checking field equality, protected tokens and unexpected destination records.
 

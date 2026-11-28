@@ -17,11 +17,12 @@ Status: in progress. The existing production website and publisher remain author
 
 - [x] Add source mapping and a repeatable import command with conditional writes, encrypted credential handling and per-source-item comparison.
 - [x] Detect duplicate mapped keys, orphan relationships, missing and destination-only items during migration verification.
-- [ ] Run restore reconciliation and rehearse rollback.
+- [x] Reconstruct a fresh PostgreSQL fixture from DynamoDB and reconcile its rows after a post-import profile edit.
+- [ ] Repeat the rollback rehearsal on a protected restore of production.
 
 - [ ] Complete DynamoDB repositories, indexes, pagination, ownership checks and transactional uniqueness for every current entity and relationship.
 - [ ] Integrate encrypted Instagram credentials with restricted key access and rotation.
-- [ ] Implement an idempotent migration with dry run, checkpoints, stable IDs and reconciliation, including password hashes and publication history.
+- [x] Implement dry run, checkpoint replay, stable source IDs, hash and publication-history preservation, and independent verification in the fixture rehearsal.
 - [ ] Test migration using representative restored data and verify counts, ownership, relationships and media references.
 
 ## 3. Serverless API
@@ -33,7 +34,7 @@ Status: in progress. The existing production website and publisher remain author
 - [x] Wire authenticated collection list, create, detail, delete and membership operations.
 - [x] Implement catalogue search for migrated quotes with newest-first ordering, substring matching, author, tags and creator display name.
 
-- [ ] Replace PostgreSQL dependencies and startup schema creation with DynamoDB access.
+- [x] Replace the staging API's PostgreSQL dependencies and startup schema creation with DynamoDB access.
 - [ ] Preserve authentication, profiles, categories, search, image composition, branding, collections, user administration and Instagram OAuth.
 - [ ] Package and run the API on Lambda with CORS, health checks, limits and appropriate secret access.
 - [ ] Verify existing API contracts, security boundaries, image rendering and frontend behavior.
@@ -46,14 +47,15 @@ Status: in progress. The existing production website and publisher remain author
 - [x] Validate staging Terraform for dispatch, Lambda invocation, encrypted account access and failure destinations.
 - [ ] Exercise the deployed dispatcher, publisher and recovery path using a restored staging dataset.
 
-- [ ] Implement durable outbox and one-time Scheduler creation, rescheduling and cancellation.
-- [ ] Implement publisher claims, saved-image resolution, Instagram container and publication tracking, bounded retries and failure queue.
-- [ ] Reconcile ambiguous responses and expired claims without blindly republishing.
+- [x] Implement durable outbox and one-time Scheduler creation, rescheduling and cancellation.
+- [x] Implement publisher claims, saved-image resolution, Instagram container and publication tracking, bounded retries and failure queue.
+- [x] Exercise ambiguous responses and expired claims in simulated Graph recovery tests. Confirmed containers record the remote outcome.
 - [ ] Test duplicate deliveries, concurrent edits, partial failures, retry and recovery; coordinate any real publication separately.
 
 ## 5. Staging infrastructure and deployment
 
 - [x] Add manual staging workflow with OIDC, isolated locked state, package build, saved plan and optional apply.
+- [x] Create the GitHub staging environment. Its AWS deployment role, state bucket, configuration secret ARN and alert recipient still require configuration.
 
 - [ ] Provision isolated Lambda, HTTP API, DynamoDB, Scheduler, SQS, IAM, encryption, logging, alerting and budgets in Terraform.
 - [ ] Build staging deployment automation, secure state and secrets, and validate plans without changing production resources.
