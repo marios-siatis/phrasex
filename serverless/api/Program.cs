@@ -85,6 +85,7 @@ app.MapPut("/api/profile", async (ProfileEdit edit, ClaimsPrincipal principal, U
 }).RequireAuthorization();
 app.MapGet("/api/images/search", (string q, PexelsClient pexels, CancellationToken ct) => pexels.Search(q, 18, ct)).RequireAuthorization();
 app.MapBranding(table);
+app.MapCatalog(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)

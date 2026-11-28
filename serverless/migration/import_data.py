@@ -57,6 +57,16 @@ def records(kind, row, preferences, credentials):
         yield item(f"QUOTE#{ident}", "META", quote=r["quote"], author=r["author"], category=r["category"],
                    sourceImageUrl=r["sourceimageurl"], finalImageUrl=r["finalimageurl"], attribution=r["attribution"],
                    logoName=r["logoname"], createdAt=r["createdat"], createdById=r["createdbyid"])
+        # Keep index rows small. Exact substring filtering runs on the public
+        # quote fields after a query for the first three characters.
+        prefixes = {"ALL"}
+        for field in ("quote", "author", "category"):
+            value = r[field].lower()
+            prefixes.update("GRAM#" + value[i:i+width] for width in (1, 2, 3)
+                            for i in range(len(value)-width+1))
+        stamp = utc(r["createdat"]).strftime("%Y%m%d%H%M%S%f")
+        for prefix in sorted(prefixes):
+            yield item("CATALOG#" + prefix, stamp + "#" + str(ident), quoteId=ident)
     elif kind in ("tags", "sitebrandings", "textquotes"):
         yield item(kind.upper(), str(ident), **{k:v for k,v in r.items() if k != "id"})
     else:

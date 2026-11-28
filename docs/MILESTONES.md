@@ -21,6 +21,8 @@ Status: in progress. The existing production website and publisher remain author
 ## 3. Serverless API
 
 - [x] Compile staging HTTP API routes for login, registration, profiles, categories, Pexels search and health.
+- [x] Implement branding reads, admin-only branding updates and packaged logo serving.
+- [x] Implement catalogue search for migrated quotes with newest-first ordering, substring matching, author, tags and creator display name.
 
 - [ ] Replace PostgreSQL dependencies and startup schema creation with DynamoDB access.
 - [ ] Preserve authentication, profiles, categories, search, image composition, branding, collections, user administration and Instagram OAuth.
