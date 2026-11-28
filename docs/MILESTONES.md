@@ -1,0 +1,48 @@
+# PhraseX serverless migration milestones
+
+Status: in progress. The existing production website and publisher remain authoritative until a verified cutover. An unchecked item is not complete or production-ready.
+
+## 1. Inventory and recovery
+
+- [ ] Inventory production DNS, certificates, current deployment, resources, schedules, media and data without exposing secrets.
+- [ ] Create an encrypted database backup, verify a restore and document rollback.
+- [ ] Validate source schema, row counts, normalized email collisions and broken relationships.
+
+## 2. Data and migration
+
+- [ ] Complete DynamoDB repositories, indexes, pagination, ownership checks and transactional uniqueness for every current entity and relationship.
+- [ ] Integrate encrypted Instagram credentials with restricted key access and rotation.
+- [ ] Implement an idempotent migration with dry run, checkpoints, stable IDs and reconciliation, including password hashes and publication history.
+- [ ] Test migration using representative restored data and verify counts, ownership, relationships and media references.
+
+## 3. Serverless API
+
+- [ ] Replace PostgreSQL dependencies and startup schema creation with DynamoDB access.
+- [ ] Preserve authentication, profiles, categories, search, image composition, branding, collections, user administration and Instagram OAuth.
+- [ ] Package and run the API on Lambda with CORS, health checks, limits and appropriate secret access.
+- [ ] Verify existing API contracts, security boundaries, image rendering and frontend behavior.
+
+## 4. Scheduled publishing
+
+- [x] Implement versioned create, reschedule and cancellation transactions and a DynamoDB Streams dispatcher for one-time schedules.
+- [x] Validate staging Terraform for dispatch, Lambda invocation, encrypted account access and failure destinations.
+- [ ] Exercise the deployed dispatcher, publisher and recovery path using a restored staging dataset.
+
+- [ ] Implement durable outbox and one-time Scheduler creation, rescheduling and cancellation.
+- [ ] Implement publisher claims, saved-image resolution, Instagram container and publication tracking, bounded retries and failure queue.
+- [ ] Reconcile ambiguous responses and expired claims without blindly republishing.
+- [ ] Test duplicate deliveries, concurrent edits, partial failures, retry and recovery; coordinate any real publication separately.
+
+## 5. Staging infrastructure and deployment
+
+- [ ] Provision isolated Lambda, HTTP API, DynamoDB, Scheduler, SQS, IAM, encryption, logging, alerting and budgets in Terraform.
+- [ ] Build staging deployment automation, secure state and secrets, and validate plans without changing production resources.
+- [ ] Measure cold starts, rendering, storage and estimated cost.
+
+## 6. Cutover and delivery
+
+- [ ] Verify staging against all retained features, restored data and recovery procedures.
+- [ ] Verify current `phrasex.com`, `www.phrasex.com`, `api.phrasex.com`, DNS and certificates; preserve valid public routing.
+- [ ] Document and rehearse write freeze, final delta, publisher gate, cutover and rollback with data reconciliation.
+- [ ] Open a branch and PR with verified code and an accurate description; review before production deployment.
+- [ ] After explicit production retirement decision and acceptance, retire only verified unused legacy resources and check actual costs.
