@@ -31,6 +31,8 @@ resource "aws_iam_role_policy" "api" {
     { Effect = "Allow", Action = "kms:Encrypt", Resource = aws_kms_key.accounts.arn, Condition = { StringEquals = { "kms:EncryptionContext:Application" = "PhraseX", "kms:EncryptionContext:Purpose" = "InstagramCredential" } } },
     { Effect = "Allow", Action = "s3:PutObject", Resource = "${aws_s3_bucket.rendered.arn}/quotes/*" },
     { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:Query", "dynamodb:BatchWriteItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["TEXTQUOTES", "CATALOG#*", "TAG#*", "TAGS", "QUOTE#*"] } } },
+    { Effect = "Allow", Action = "dynamodb:Query", Resource = "${aws_dynamodb_table.app.arn}/index/directory", Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["POST_DIRECTORY"] } } },
+    { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["POST#*", "ACTIVE#*", "OUTBOX#SCHEDULE"] } } },
     { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = var.api_config_secret_arn },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.api.arn}:*" }
   ] })

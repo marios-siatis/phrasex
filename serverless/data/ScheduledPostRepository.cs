@@ -16,7 +16,7 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
     private static string PostKey(int id) => $"POST#{id}";
     private static string OutboxKey(int id, long version) => $"POST#{id:D10}#VERSION#{version:D20}";
 
-    public async Task CreateAsync(NewScheduledPost post, CancellationToken ct = default)
+    public async Task CreateAsync(NewScheduledPost post, CancellationToken ct = default, int? completedPost = null)
     {
         if (post.Id <= 0 || post.InstagramAccountId <= 0 || post.QuoteImageId == Guid.Empty) throw new ArgumentException("Valid IDs are required.");
         var meta = new Dictionary<string, AttributeValue>
@@ -25,20 +25,33 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
             ["quoteImageId"] = S(post.QuoteImageId.ToString("D")), ["instagramAccountId"] = N(post.InstagramAccountId),
             ["scheduledAtEpoch"] = N(post.ScheduledAt.ToUnixTimeMilliseconds())
         };
+        meta["createdAt"] = S(DateTimeOffset.UtcNow.ToString("O"));
+        meta["indexPk"] = S("POST_DIRECTORY");
+        meta["indexSk"] = S(PostKey(post.Id));
+        var reservation = new Put { TableName=tableName, Item=new() {
+            ["pk"]=S($"ACTIVE#{post.QuoteImageId:D}"),["sk"]=S("POST"),["postId"]=N(post.Id) },
+            ConditionExpression = completedPost.HasValue ? "postId = :old" : "attribute_not_exists(pk)" };
+        if (completedPost.HasValue) reservation.ExpressionAttributeValues = new() { [":old"]=N(completedPost.Value) };
         await db.TransactWriteItemsAsync(new TransactWriteItemsRequest
         {
             TransactItems = new()
             {
                 new() { Put = new Put { TableName = tableName, Item = meta, ConditionExpression = "attribute_not_exists(pk)" } },
+                new() { Put = reservation },
+                new() { ConditionCheck = Exists($"QUOTE#{post.QuoteImageId:D}") },
+                new() { ConditionCheck = Exists($"INSTAGRAM#{post.InstagramAccountId}") },
                 OutboxPut(post.Id, 1, "upsert", post.ScheduledAt)
             }
         }, ct);
     }
 
-    public async Task RescheduleAsync(int id, long expectedVersion, DateTimeOffset scheduledAt, CancellationToken ct = default)
+    private ConditionCheck Exists(string pk) => new() { TableName=tableName,
+        Key=new() { ["pk"]=S(pk), ["sk"]=S("META") }, ConditionExpression="attribute_exists(pk) AND attribute_not_exists(deleting)" };
+
+    public async Task RescheduleAsync(int id, long expectedVersion, DateTimeOffset scheduledAt, CancellationToken ct = default, int? account = null)
     {
         if (id <= 0 || expectedVersion <= 0 || expectedVersion == long.MaxValue) throw new ArgumentOutOfRangeException(nameof(expectedVersion));
-        await db.TransactWriteItemsAsync(new TransactWriteItemsRequest
+        var transaction = new TransactWriteItemsRequest
         {
             TransactItems = new()
             {
@@ -52,7 +65,15 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
                 } },
                 OutboxPut(id, expectedVersion + 1, "upsert", scheduledAt)
             }
-        }, ct);
+        };
+        if (account.HasValue)
+        {
+            var update = transaction.TransactItems[0].Update;
+            update.UpdateExpression += ", instagramAccountId = :account";
+            update.ExpressionAttributeValues[":account"] = N(account.Value);
+            transaction.TransactItems.Add(new() { ConditionCheck=Exists($"INSTAGRAM#{account.Value}") });
+        }
+        await db.TransactWriteItemsAsync(transaction,ct);
     }
 
     public async Task CancelAsync(int id, long expectedVersion, CancellationToken ct = default)

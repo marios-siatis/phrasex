@@ -96,6 +96,7 @@ app.MapCollections(table);
 app.MapAdminUsers(table);
 app.MapInstagram(table);
 app.MapStudio(table);
+app.MapSchedules(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)

@@ -54,7 +54,9 @@ def records(kind, row, preferences, credentials):
         yield item(f"INSTAGRAM_USER#{r['instagramuserid']}", "ACCOUNT", accountId=ident)
         yield credentials(ident, r)
     elif kind == "scheduledposts":
-        yield item(f"POST#{ident}", "META", version=1, status="published" if r["posted"] else "pending",
+        if not r["posted"]:
+            yield item(f"ACTIVE#{r['quoteimageid']}", "POST", postId=ident)
+        yield item(f"POST#{ident}", "META", version=1, indexPk="POST_DIRECTORY", indexSk=f"POST#{ident}", status="published" if r["posted"] else "pending",
                    scheduledAtEpoch=int(utc(r["scheduledat"]).timestamp()*1000), createdAt=r["createdat"],
                    instagramAccountId=r["instagramaccountid"], quoteImageId=r["quoteimageid"], mediaId=r["instagrammediaid"])
     elif kind == "quoteimages":
