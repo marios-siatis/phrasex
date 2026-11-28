@@ -22,4 +22,10 @@ On 28 November 2026, HTTPS requests to `https://www.phrasex.com` and `https://ap
 
 ## Retirement decision
 
+### Commands for the data handover
+
+During a write and publishing freeze, create a fresh, schema-only SQL restore named with the suffix `_rollback`. Configure PG* to point to this private empty target and the AWS CLI environment for staging. Run `python serverless/migration/reverse.py --database "$PGDATABASE" --key-arn "$STAGING_ACCOUNT_KEY_ARN"`. The tool aborts on nonempty SQL tables, incomplete deletions or uncertain post states. Review counts, ownership, password verification and publication evidence on that target before routing. Size the operations host to hold a copy of the table metadata during reconstruction. Retain the original encrypted snapshot.
+
+After read-only acceptance and disabling and draining the old checker, review each imported pending post against Instagram history. Run `python serverless/scheduler/recover.py --activate-import ID` and repeat with `--execute` only for a confirmed pending post. The activation flag and outbox item commit together. Closing the API and publisher gates remains necessary when reversing a live cutover.
+
 Require an accepted restore rehearsal, a verified data rollback, working apex and www HTTPS, one active publisher, approved reconciliation results and explicit sign-off. Review a saved Terraform plan for changes to shared resources. Verify every remaining route-table consumer before NAT removal. Retain the final encrypted backup and assign its retention review. Compare cost and usage after 24–72 hours and one full billing month.

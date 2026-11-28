@@ -35,6 +35,28 @@ def graph_get(path, token):
         return json.load(response)
 
 
+def activate_import(table, client, post_id, execute):
+    """Enqueue a reconciled imported post once while its original version is pending."""
+    pk = f"POST#{post_id}"
+    post = table.get_item(Key={"pk":pk,"sk":"META"}, ConsistentRead=True).get("Item", {})
+    if post.get("status") != "pending" or post.get("version") != 1:
+        raise ValueError("Expected an imported pending post at version one")
+    if post.get("activated") or not post.get("imported"):
+        raise ValueError("Post already activated or created through the API")
+    if execute:
+        client.transact_write_items(TransactItems=[
+            {"Update":{"TableName":table.name,"Key":{"pk":{"S":pk},"sk":{"S":"META"}},
+                       "ConditionExpression":"#s=:pending AND #v=:one AND imported=:yes AND attribute_not_exists(activated)",
+                       "UpdateExpression":"SET activated=:yes","ExpressionAttributeNames":{"#s":"status","#v":"version"},
+                       "ExpressionAttributeValues":{":pending":{"S":"pending"},":one":{"N":"1"},":yes":{"BOOL":True}}}},
+            {"Put":{"TableName":table.name,"ConditionExpression":"attribute_not_exists(pk)",
+                    "Item":{"pk":{"S":"OUTBOX#SCHEDULE"},"sk":{"S":f"POST#{post_id:010}#VERSION#{1:020}"},
+                            "postId":{"N":str(post_id)},"version":{"N":"1"},"action":{"S":"upsert"},
+                            "scheduledAtEpoch":{"N":str(post["scheduledAtEpoch"])}}}}
+        ])
+    return "enqueued" if execute else "eligible"
+
+
 def reconcile(table, kms, post_id, execute):
     key = {"pk":f"POST#{post_id}", "sk":"META"}
     row = table.get_item(Key=key, ConsistentRead=True)["Item"]
@@ -70,6 +92,7 @@ if __name__ == "__main__":
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--replay-outbox", action="store_true")
     action.add_argument("--reconcile-post", type=int)
+    action.add_argument("--activate-import", type=int)
     args = parser.parse_args()
     table_name = os.environ["TABLE"]
     if table_name != "phrasex-staging-serverless":
@@ -77,5 +100,7 @@ if __name__ == "__main__":
     table = boto3.resource("dynamodb").Table(table_name)
     if args.replay_outbox:
         replay(table,boto3.client("dynamodb"),boto3.client("scheduler"),os.environ,args.execute)
+    elif args.activate_import is not None:
+        print(args.activate_import, activate_import(table,boto3.client("dynamodb"),args.activate_import,args.execute))
     else:
         print(args.reconcile_post, reconcile(table,boto3.client("kms"),args.reconcile_post,args.execute))
