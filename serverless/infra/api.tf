@@ -25,6 +25,10 @@ resource "aws_iam_role_policy" "api" {
     { Effect = "Allow", Action = "dynamodb:DeleteItem", Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*"] } } },
     { Effect = "Allow", Action = "dynamodb:Query", Resource = "${aws_dynamodb_table.app.arn}/index/directory", Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["USER_DIRECTORY"] } } },
     { Effect = "Allow", Action = "dynamodb:DeleteItem", Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["EMAIL#*"] } } },
+    { Effect = "Allow", Action = "dynamodb:Query", Resource = "${aws_dynamodb_table.app.arn}/index/directory", Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["INSTAGRAM_DIRECTORY"] } } },
+    { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:ConditionCheckItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["INSTAGRAM#*", "INSTAGRAM_USER#*"] } } },
+    { Effect = "Allow", Action = ["dynamodb:PutItem", "dynamodb:DeleteItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["OAUTH#*"] } } },
+    { Effect = "Allow", Action = "kms:Encrypt", Resource = aws_kms_key.accounts.arn, Condition = { StringEquals = { "kms:EncryptionContext:Application" = "PhraseX", "kms:EncryptionContext:Purpose" = "InstagramCredential" } } },
     { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = var.api_config_secret_arn },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.api.arn}:*" }
   ] })
@@ -39,7 +43,7 @@ resource "aws_lambda_function" "api" {
   memory_size      = 512
   timeout          = 28
   environment {
-    variables = { TABLE = aws_dynamodb_table.app.name, API_CONFIG_SECRET = var.api_config_secret_arn }
+    variables = { TABLE = aws_dynamodb_table.app.name, API_CONFIG_SECRET = var.api_config_secret_arn, KEY_ARN = aws_kms_key.accounts.arn }
   }
   tags = local.tags
 }

@@ -49,7 +49,8 @@ def records(kind, row, preferences, credentials):
         yield item(f"QUOTE#{r['quoteimagesid']}", f"TAG#{r['tagsid']}")
         yield item(f"TAG#{r['tagsid']}", f"QUOTE#{r['quoteimagesid']}")
     elif kind == "instagramaccounts":
-        yield item(f"INSTAGRAM#{ident}", "META", instagramUserId=r["instagramuserid"], displayName=r["displayname"], createdAt=r["createdat"])
+        yield item(f"INSTAGRAM#{ident}", "META", instagramUserId=r["instagramuserid"], displayName=r["displayname"], createdAt=r["createdat"],
+                   indexPk="INSTAGRAM_DIRECTORY", indexSk=r["displayname"] or r["instagramuserid"])
         yield item(f"INSTAGRAM_USER#{r['instagramuserid']}", "ACCOUNT", accountId=ident)
         yield credentials(ident, r)
     elif kind == "scheduledposts":

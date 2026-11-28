@@ -26,6 +26,8 @@ public sealed class InstagramAccountRepository(IAmazonDynamoDB db, string tableN
             ["pk"] = S(AccountKey(account.Id)), ["sk"] = S("META"), ["instagramUserId"] = S(account.InstagramUserId),
             ["displayName"] = S(account.DisplayName), ["createdAt"] = S(account.CreatedAt.ToUniversalTime().ToString("O"))
         };
+        metadata["indexPk"] = S("INSTAGRAM_DIRECTORY");
+        metadata["indexSk"] = S(account.DisplayName);
         var uniqueness = new Dictionary<string, AttributeValue>
         {
             ["pk"] = S($"INSTAGRAM_USER#{account.InstagramUserId}"), ["sk"] = S("ACCOUNT"), ["accountId"] = new() { N = context }

@@ -43,6 +43,10 @@ resource "aws_dynamodb_table" "app" {
   point_in_time_recovery {
     enabled = true
   }
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
   attribute {
     name = "indexPk"
     type = "S"

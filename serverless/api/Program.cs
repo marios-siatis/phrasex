@@ -25,6 +25,9 @@ var audience = config["Jwt:Audience"] ?? "PhraseX.Web";
 builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
 builder.Services.AddSingleton<IAmazonDynamoDB>(_ => new AmazonDynamoDBClient());
 builder.Services.AddSingleton(s => new UserRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
+builder.Services.AddSingleton<Amazon.KeyManagementService.IAmazonKeyManagementService>(_ => new Amazon.KeyManagementService.AmazonKeyManagementServiceClient());
+builder.Services.AddSingleton(s => new InstagramAccountRepository(s.GetRequiredService<IAmazonDynamoDB>(), table,
+    new TokenProtector(s.GetRequiredService<Amazon.KeyManagementService.IAmazonKeyManagementService>(), config["KEY_ARN"] ?? throw new InvalidOperationException("Configure KEY_ARN."))));
 builder.Services.AddSingleton(s => new CollectionRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton(s => new CategoryRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton<PasswordHasher<StoredUser>>();
@@ -89,6 +92,7 @@ app.MapBranding(table);
 app.MapCatalog(table);
 app.MapCollections(table);
 app.MapAdminUsers(table);
+app.MapInstagram(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)
