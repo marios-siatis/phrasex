@@ -113,7 +113,11 @@ internal static class StudioRoutes
             if (input.Attribution != null) meta["attribution"]=new(input.Attribution);
             var indexes = CatalogKeys(quote,author,category);
             var writes = indexes.Select(pk => { var row=Key(pk,stamp); row["quoteId"]=new(id); return row; }).ToList();
-            foreach (var tag in request.Query["tags"].ToString().Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct())
+            var tagNames = request.Query["tags"].ToString().Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct().ToList();
+            var job = new Dictionary<string,AttributeValue>(meta) { ["pk"]=new("OUTBOX#STUDIO"), ["sk"]=new(id),
+                ["tagNames"]=new(){ L=tagNames.Select(t=>new AttributeValue(t)).ToList(), IsLSet=true } };
+            await db.PutItemAsync(new PutItemRequest { TableName=table,Item=job,ConditionExpression="attribute_not_exists(pk)" },ct);
+            foreach (var tag in tagNames)
             {
                 var tid=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tag)));
                 var tagRow=Key("TAGS",tid); tagRow["name"]=new(tag); writes.Add(tagRow);
@@ -129,7 +133,10 @@ internal static class StudioRoutes
                     pending=(await db.BatchWriteItemAsync(pending,ct)).UnprocessedItems;
                 }
             }
-            await db.PutItemAsync(table,meta,ct);
+            await db.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = [
+                new(){Put=new(){TableName=table,Item=meta,ConditionExpression="attribute_not_exists(pk)"}},
+                new(){Delete=new(){TableName=table,Key=Key("OUTBOX#STUDIO",id),ConditionExpression="attribute_exists(pk)"}}
+            ] },ct);
             var user=(await db.GetItemAsync(table,Key("USER#"+owner,"PROFILE"),ct)).Item;
             return Results.Created($"/api/quotes/{id}",new {id,quote,author,finalImageUrl=image,input.Attribution,creator=user["displayName"].S});
         });
