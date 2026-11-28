@@ -10,7 +10,7 @@ internal static class BrandingRoutes
 {
     public static void MapBranding(this WebApplication app, string table)
     {
-        var logos = Path.Combine(app.Environment.ContentRootPath, "logos");
+        var logos = Path.Combine(AppContext.BaseDirectory, "logos");
         if (Directory.Exists(logos))
             app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(logos), RequestPath = "/logos" });
         app.MapGet("/api/logos", () => Directory.Exists(logos)

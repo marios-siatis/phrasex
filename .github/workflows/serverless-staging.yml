@@ -26,6 +26,8 @@ jobs:
           dotnet-version: 8.0.x
       - run: |
           dotnet test serverless/data-tests
+          dotnet build serverless/api -c Release
+          python3 serverless/test-startup.py
           node --test serverless/publisher/state.test.js
           python3 -m unittest discover -s serverless/migration
           dotnet publish serverless/api -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/package"
