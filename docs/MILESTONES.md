@@ -6,6 +6,9 @@ Status: in progress. The existing production website and publisher remain author
 
 ## 1. Inventory and recovery
 
+- [x] Probe public HTTPS from the development host. www and API health returned 200 with valid TLS. Apex resolution failed on 28 November 2026.
+- [x] Restore a synthetic PostgreSQL 16 dump, replay the staging importer, and verify field, key and credential reconciliation in PR CI.
+
 - [ ] Inventory production DNS, certificates, current deployment, resources, schedules, media and data without exposing secrets.
 - [ ] Create an encrypted database backup, verify a restore and document rollback.
 - [ ] Validate source schema, row counts, normalized email collisions and broken relationships.
@@ -57,6 +60,8 @@ Status: in progress. The existing production website and publisher remain author
 - [ ] Measure cold starts, rendering, storage and estimated cost.
 
 ## 6. Cutover and delivery
+
+- [x] Publish a staging branch and draft PR 49 against dev and provide a [cutover runbook](CUTOVER.md).
 
 - [ ] Verify staging against all retained features, restored data and recovery procedures.
 - [ ] Verify current `phrasex.com`, `www.phrasex.com`, `api.phrasex.com`, DNS and certificates; preserve valid public routing.
