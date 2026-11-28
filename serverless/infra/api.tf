@@ -19,6 +19,7 @@ resource "aws_iam_role_policy" "api" {
   role = aws_iam_role.api.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*", "EMAIL#*", "CATEGORIES"] } } },
+    { Effect = "Allow", Action = ["dynamodb:Query", "dynamodb:PutItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["SITEBRANDINGS"] } } },
     { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = var.api_config_secret_arn },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.api.arn}:*" }
   ] })
