@@ -37,7 +37,7 @@ public sealed class CollectionRepository(IAmazonDynamoDB db, string tableName)
             ExpressionAttributeValues = new() { [":pk"] = S(OwnerKey(owner)), [":prefix"] = S("COLLECTION#") },
             Limit = Math.Clamp(limit, 1, 100), ExclusiveStartKey = cursor, ConsistentRead = true
         }, ct);
-        var items = response.Items.Select(item => new StoredCollection(
+        var items = response.Items.Where(item => !item.ContainsKey("deleting")).Select(item => new StoredCollection(
             Guid.Parse(item["sk"].S["COLLECTION#".Length..]), owner, item["name"].S,
             DateTimeOffset.Parse(item["createdAt"].S, System.Globalization.CultureInfo.InvariantCulture))).ToList();
         return new(items, response.LastEvaluatedKey is { Count: > 0 } ? response.LastEvaluatedKey : null);
@@ -54,12 +54,16 @@ public sealed class CollectionRepository(IAmazonDynamoDB db, string tableName)
                 new() { ConditionCheck = new ConditionCheck
                 {
                     TableName = tableName, Key = new() { ["pk"] = S(OwnerKey(owner)), ["sk"] = S(CollectionKey(collectionId)) },
+                    ConditionExpression = "attribute_exists(pk) AND attribute_not_exists(deleting)"
+                } },
+                new() { ConditionCheck = new ConditionCheck
+                {
+                    TableName = tableName, Key = new() { ["pk"] = S($"QUOTE#{quoteId:D}"), ["sk"] = S("META") },
                     ConditionExpression = "attribute_exists(pk)"
                 } },
                 new() { Put = new Put
                 {
                     TableName = tableName, Item = new() { ["pk"] = S(MembershipKey(owner, collectionId)), ["sk"] = S($"IMAGE#{quoteId:D}") },
-                    ConditionExpression = "attribute_not_exists(pk)"
                 } }
             }
         }, ct);
@@ -100,9 +104,29 @@ public sealed class CollectionRepository(IAmazonDynamoDB db, string tableName)
                 } },
                 new() { Delete = new Delete
                 {
-                    TableName = tableName, Key = new() { ["pk"] = S(MembershipKey(owner, collectionId)), ["sk"] = S($"IMAGE#{quoteId:D}") }
+                    TableName = tableName, Key = new() { ["pk"] = S(MembershipKey(owner, collectionId)), ["sk"] = S($"IMAGE#{quoteId:D}") },
+                    ConditionExpression = "attribute_exists(pk)"
                 } }
             }
         }, ct);
+    }
+
+    public async Task DeleteAsync(Guid owner, Guid id, CancellationToken ct)
+    {
+        var key = new Dictionary<string, AttributeValue> { ["pk"] = S(OwnerKey(owner)), ["sk"] = S(CollectionKey(id)) };
+        await db.UpdateItemAsync(new UpdateItemRequest {
+            TableName = tableName, Key = key, ConditionExpression = "attribute_exists(pk)",
+            UpdateExpression = "SET deleting = :yes", ExpressionAttributeValues = new() { [":yes"] = new() { BOOL = true } }
+        }, ct);
+        while (true)
+        {
+            var page = await ListImagesAsync(owner, id, 100, null, ct);
+            if (page.Items.Count == 0) break;
+            foreach (var image in page.Items)
+                await db.DeleteItemAsync(tableName, new Dictionary<string, AttributeValue> {
+                    ["pk"] = S(MembershipKey(owner,id)), ["sk"] = S($"IMAGE#{image:D}")
+                }, ct);
+        }
+        await db.DeleteItemAsync(tableName, key, ct);
     }
 }

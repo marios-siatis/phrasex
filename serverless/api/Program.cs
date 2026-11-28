@@ -25,6 +25,7 @@ var audience = config["Jwt:Audience"] ?? "PhraseX.Web";
 builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
 builder.Services.AddSingleton<IAmazonDynamoDB>(_ => new AmazonDynamoDBClient());
 builder.Services.AddSingleton(s => new UserRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
+builder.Services.AddSingleton(s => new CollectionRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton(s => new CategoryRepository(s.GetRequiredService<IAmazonDynamoDB>(), table));
 builder.Services.AddSingleton<PasswordHasher<StoredUser>>();
 builder.Services.AddHttpClient<PexelsClient>();
@@ -86,6 +87,7 @@ app.MapPut("/api/profile", async (ProfileEdit edit, ClaimsPrincipal principal, U
 app.MapGet("/api/images/search", (string q, PexelsClient pexels, CancellationToken ct) => pexels.Search(q, 18, ct)).RequireAuthorization();
 app.MapBranding(table);
 app.MapCatalog(table);
+app.MapCollections(table);
 app.Run();
 
 IResult IssueToken(StoredUser user)

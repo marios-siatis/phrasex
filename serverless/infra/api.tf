@@ -21,6 +21,8 @@ resource "aws_iam_role_policy" "api" {
     { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*", "EMAIL#*", "CATEGORIES"] } } },
     { Effect = "Allow", Action = ["dynamodb:Query", "dynamodb:PutItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["SITEBRANDINGS"] } } },
     { Effect = "Allow", Action = ["dynamodb:Query", "dynamodb:GetItem"], Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["CATALOG#*", "QUOTE#*", "TAGS"] } } },
+    { Effect = "Allow", Action = "dynamodb:ConditionCheckItem", Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["QUOTE#*", "USER#*"] } } },
+    { Effect = "Allow", Action = "dynamodb:DeleteItem", Resource = aws_dynamodb_table.app.arn, Condition = { "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["USER#*"] } } },
     { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = var.api_config_secret_arn },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.api.arn}:*" }
   ] })

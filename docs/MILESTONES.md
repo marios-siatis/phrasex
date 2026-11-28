@@ -22,6 +22,7 @@ Status: in progress. The existing production website and publisher remain author
 
 - [x] Compile staging HTTP API routes for login, registration, profiles, categories, Pexels search and health.
 - [x] Implement branding reads, admin-only branding updates and packaged logo serving.
+- [x] Wire authenticated collection list, create, detail, delete and membership operations.
 - [x] Implement catalogue search for migrated quotes with newest-first ordering, substring matching, author, tags and creator display name.
 
 - [ ] Replace PostgreSQL dependencies and startup schema creation with DynamoDB access.
