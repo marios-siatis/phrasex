@@ -37,6 +37,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d phrasex_ci_source -f serverless/migration/fixture.sql
           docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc -d phrasex_ci_source > "$RUNNER_TEMP/fixture.dump"
           createdb phrasex_ci_restore
+          createdb phrasex_ci_rollback
+          docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres --schema-only --exit-on-error -d phrasex_ci_rollback < "$RUNNER_TEMP/fixture.dump"
           docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres --exit-on-error -d phrasex_ci_restore < "$RUNNER_TEMP/fixture.dump"
           PGDATABASE=phrasex_ci_restore python serverless/migration/rehearse.py
           python -m unittest discover -s serverless/migration

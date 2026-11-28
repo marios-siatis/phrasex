@@ -7,6 +7,7 @@ from unittest.mock import patch
 import boto3
 from moto import mock_aws
 import import_data
+from reverse import rebuild
 
 
 def run(mode, key):
@@ -30,6 +31,16 @@ def main():
         credentials = table.get_item(Key={"pk":"INSTAGRAM#1","sk":"CREDENTIALS"})["Item"]
         assert bytes(credentials["accessToken"]) != b"fake-access"
         assert table.get_item(Key={"pk":"POST#2","sk":"META"})["Item"]["mediaId"] == "remote-id"
+        import psycopg
+        user_key = {"pk":"USER#00000000-0000-0000-0000-000000000001","sk":"PROFILE"}
+        table.update_item(Key=user_key,UpdateExpression="SET displayName=:n",ExpressionAttributeValues={":n":"Edited after cutover"})
+        with psycopg.connect(dbname="phrasex_ci_rollback") as rollback:
+            rebuild(table,boto3.client("kms"),key,rollback,"phrasex_ci_rollback")
+            assert rollback.execute('SELECT "DisplayName" FROM "Users"').fetchone()[0] == "Edited after cutover"
+            assert rollback.execute("SELECT accesstoken FROM instagramaccounts").fetchone()[0] == "fake-access"
+        with patch.dict(os.environ, PGDATABASE="phrasex_ci_rollback"):
+            run("verify",key)
+        table.update_item(Key=user_key,UpdateExpression="SET displayName=:n",ExpressionAttributeValues={":n":"Fixture"})
         table.put_item(Item={"pk":"UNEXPECTED","sk":"META"})
         try:
             run("verify", key)
