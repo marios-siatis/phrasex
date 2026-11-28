@@ -1,0 +1,54 @@
+name: Serverless staging
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        type: boolean
+        default: false
+        description: Apply the staging plan
+permissions:
+  contents: read
+  id-token: write
+concurrency: phrasex-serverless-staging
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      AWS_REGION: eu-west-2
+      TF_VAR_api_config_secret_arn: ${{ vars.STAGING_API_SECRET_ARN }}
+      TF_VAR_alert_email: ${{ vars.STAGING_ALERT_EMAIL }}
+      STATE_BUCKET: ${{ vars.STAGING_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: |
+          dotnet test serverless/data-tests
+          dotnet build serverless/api -c Release
+          python3 serverless/test-startup.py
+          node --test serverless/publisher/state.test.js
+          python3 -m unittest discover -s serverless/migration
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s serverless/scheduler
+          dotnet publish serverless/api -c Release -r linux-x64 --self-contained false -o "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          zip -qr "$RUNNER_TEMP/api.zip" .
+          echo "TF_VAR_api_package=$RUNNER_TEMP/api.zip" >> "$GITHUB_ENV"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.STAGING_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+      - working-directory: serverless/infra
+        run: |
+          terraform init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config=key=phrasex/serverless/staging.tfstate -backend-config=region=eu-west-2 -backend-config=encrypt=true -backend-config=use_lockfile=true
+          terraform validate
+          terraform plan -out="$RUNNER_TEMP/staging.plan" -input=false
+      - if: inputs.apply
+        working-directory: serverless/infra
+        run: |
+          terraform apply "$RUNNER_TEMP/staging.plan"
+          sh ../check-api.sh "$(terraform output -raw staging_api)"

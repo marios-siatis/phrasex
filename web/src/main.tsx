@@ -82,8 +82,6 @@ type InstagramAccount = {
   id: number;
   instagramUserId: string;
   displayName: string;
-  accessToken: string;
-  refreshToken?: string;
   createdAt: string;
 };
 

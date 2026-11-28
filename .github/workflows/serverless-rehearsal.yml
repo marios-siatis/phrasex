@@ -1,0 +1,63 @@
+name: Serverless migration rehearsal
+on:
+  pull_request:
+    paths:
+      - 'serverless/**'
+      - 'api/ImageComposer.cs'
+      - '.github/workflows/serverless-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ['8000:8000']
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: fixture
+      AWS_DEFAULT_REGION: eu-west-2
+      PYTHONDONTWRITEBYTECODE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r serverless/migration/requirements.txt 'moto[dynamodb,kms]>=5,<6'
+          createdb phrasex_ci_source
+          psql -X -v ON_ERROR_STOP=1 -d phrasex_ci_source -f serverless/migration/fixture.sql
+          docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc -d phrasex_ci_source > "$RUNNER_TEMP/fixture.dump"
+          createdb phrasex_ci_restore
+          createdb phrasex_ci_rollback
+          docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres --schema-only --exit-on-error -d phrasex_ci_rollback < "$RUNNER_TEMP/fixture.dump"
+          docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres --exit-on-error -d phrasex_ci_restore < "$RUNNER_TEMP/fixture.dump"
+          PGDATABASE=phrasex_ci_restore python serverless/migration/rehearse.py
+          psql -X -v ON_ERROR_STOP=1 -d phrasex_ci_restore -f serverless/inventory.sql
+          python -m unittest discover -s serverless/migration
+          python -m unittest discover -s serverless -p test_recovery_inventory.py
+          python -m unittest discover -s serverless/scheduler
+          node --test serverless/publisher/state.test.js
+      - run: |
+          dotnet test serverless/data-tests
+          dotnet build serverless/api -c Release
+          python3 serverless/test-startup.py
+          python3 serverless/test-contracts.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci && npm run build

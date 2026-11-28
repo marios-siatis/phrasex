@@ -1,0 +1,26 @@
+-- Disposable CI database. No production data.
+CREATE TABLE "Users" ("Id" uuid primary key, "Email" text, "DisplayName" text, "PasswordHash" text, "IsAdmin" boolean);
+CREATE TABLE "AppUserCategory" ("AppUserId" uuid, "CategoriesId" int);
+CREATE TABLE categories (id serial primary key, name text);
+CREATE TABLE tags (id serial primary key, name text);
+CREATE TABLE collections (id uuid primary key, name text, createdat timestamp, createdbyid uuid);
+CREATE TABLE collectionquoteimages (collectionsid uuid, quoteimagesid uuid);
+CREATE TABLE quoteimages (id uuid primary key, quote text, author text, category text, sourceimageurl text, finalimageurl text, attribution text, logoname text, createdat timestamp, createdbyid uuid);
+CREATE TABLE quoteimagetags (quoteimagesid uuid, tagsid int);
+CREATE TABLE instagramaccounts (id serial primary key, instagramuserid text, displayname text, accesstoken text, refreshtoken text, createdat timestamp);
+CREATE TABLE scheduledposts (id serial primary key, posted boolean, quoteimageid uuid, instagramaccountid int, scheduledat timestamp, createdat timestamp, instagrammediaid text);
+CREATE TABLE textquotes (id serial primary key, quote text, author text, category text);
+CREATE TABLE sitebrandings (id uuid primary key, title text, description text, logoname text);
+INSERT INTO "Users" VALUES ('00000000-0000-0000-0000-000000000001','fixture@example.test','Fixture','fixture-hash',true);
+INSERT INTO categories VALUES (1,'Love');
+INSERT INTO "AppUserCategory" SELECT "Id",1 FROM "Users";
+INSERT INTO tags VALUES (1,'heart');
+INSERT INTO collections SELECT '00000000-0000-0000-0000-000000000002','My images',now(),"Id" FROM "Users";
+INSERT INTO quoteimages SELECT '00000000-0000-0000-0000-000000000003','A little love','Example','Love','source','rendered','credit','phrasex.png',now(),"Id" FROM "Users";
+INSERT INTO collectionquoteimages SELECT c.id,q.id FROM collections c CROSS JOIN quoteimages q;
+INSERT INTO quoteimagetags SELECT id,1 FROM quoteimages;
+INSERT INTO instagramaccounts VALUES (1,'1001','Fixture','fake-access','fake-refresh',now());
+INSERT INTO scheduledposts SELECT 1,false,id,1,now(),now(),null FROM quoteimages;
+INSERT INTO scheduledposts SELECT 2,true,id,1,now(),now(),'remote-id' FROM quoteimages;
+INSERT INTO textquotes VALUES (1,'Text fixture','Example','Love');
+INSERT INTO sitebrandings VALUES ('00000000-0000-0000-0000-000000000004','Fixture','Description','phrasex.png');
