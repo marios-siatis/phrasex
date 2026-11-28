@@ -17,6 +17,7 @@ jobs:
     env:
       AWS_REGION: eu-west-2
       TF_VAR_api_config_secret_arn: ${{ vars.STAGING_API_SECRET_ARN }}
+      TF_VAR_alert_email: ${{ vars.STAGING_ALERT_EMAIL }}
       STATE_BUCKET: ${{ vars.STAGING_STATE_BUCKET }}
     steps:
       - uses: actions/checkout@v4

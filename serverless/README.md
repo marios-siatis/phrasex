@@ -8,6 +8,8 @@ Configure the GitHub staging environment with secret `STAGING_DEPLOY_ROLE_ARN` a
 
 ## Data rehearsal
 
+Set the staging variable `STAGING_ALERT_EMAIL` and confirm the SNS subscription delivered to that address. Queue and Lambda alarms use this subscription. Activate the Application cost allocation tag in AWS Billing for the PhraseX monthly budgets. Actual and forecast alerts use thresholds of $1, $5 and $10.
+
 Use a restored PostgreSQL snapshot with a read-only role. Configure its connection through libpq environment variables or a protected service file. In an isolated Python environment install `migration/requirements.txt`. From this directory run
 
 ```sh
