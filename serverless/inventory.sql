@@ -3,6 +3,24 @@
 \set ON_ERROR_STOP on
 BEGIN TRANSACTION READ ONLY;
 
+-- Report identifiers only so a deployed schema that differs from the EF model
+-- can be diagnosed without logging individual records.
+SELECT table_name, array_agg(column_name ORDER BY ordinal_position) AS columns
+FROM information_schema.columns WHERE table_schema = 'public'
+GROUP BY table_name ORDER BY table_name;
+
+SELECT 'users' AS entity, count(*) AS rows FROM public."Users"
+UNION ALL SELECT 'user_category_links', count(*) FROM public."AppUserCategory";
+SELECT count(*) AS normalized_email_collisions FROM (
+    SELECT lower(btrim("Email")) FROM public."Users"
+    GROUP BY lower(btrim("Email")) HAVING count(*) > 1
+) collisions;
+SELECT count(*) AS missing_preference_user_or_category
+FROM public."AppUserCategory" p
+LEFT JOIN public."Users" u ON u."Id" = p."AppUserId"
+LEFT JOIN public.categories c ON c.id = p."CategoriesId"
+WHERE u."Id" IS NULL OR c.id IS NULL;
+
 SELECT 'quoteimages' AS entity, count(*) AS rows FROM public.quoteimages
 UNION ALL SELECT 'categories', count(*) FROM public.categories
 UNION ALL SELECT 'tags', count(*) FROM public.tags
