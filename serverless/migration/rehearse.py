@@ -8,6 +8,7 @@ import boto3
 from moto import mock_aws
 import import_data
 from reverse import rebuild
+from types import SimpleNamespace
 
 
 def run(mode, key, *extra):
@@ -51,6 +52,37 @@ def main():
             assert str(exc) == "Unexpected destination record"
         else:
             raise AssertionError("Verification accepted an extra record")
+        # Exercise the deployed handler code with AWS data from the import.
+        # The only external publishing boundary is replaced by a fake Graph API.
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scheduler"))
+        import publish
+        event = {"postId":1,"version":1}
+        context = SimpleNamespace(aws_request_id="rehearsal-claim")
+        with patch.dict(os.environ,TABLE=table.name,PUBLISH_ENABLED="true",KEY_ARN=key,MEDIA_URL="https://example.test/"):
+            with patch.object(publish,"graph",side_effect=["container123","media456"]) as graph:
+                publish.handler(event,context)
+                publish.handler(event,context)
+                assert graph.call_count==2
+                assert graph.call_args_list[0].args[1]["image_url"]=="https://example.test/rendered"
+            postkey={"pk":"POST#1","sk":"META"}
+            saved=table.get_item(Key=postkey)["Item"]
+            assert saved["containerId"]=="container123" and saved["mediaId"]=="media456"
+            # Simulate an uncertain remote response on an independent pending job.
+            retry=dict(saved,pk="POST#3",status="pending")
+            for field in ("containerId","mediaId","claimId","leaseUntilEpoch"):
+                retry.pop(field,None)
+            table.put_item(Item=retry)
+            with patch.object(publish,"graph",side_effect=["container789",TimeoutError()]) as graph:
+                for attempt in range(2):
+                    try:
+                        publish.handler({"postId":3,"version":1},context)
+                    except RuntimeError:
+                        pass
+                    else:
+                        raise AssertionError("Expected reconciliation")
+                assert graph.call_count==2
+            uncertain=table.get_item(Key={"pk":"POST#3","sk":"META"})["Item"]
+            assert uncertain["status"]=="needs_reconciliation" and uncertain["containerId"]=="container789"
 
 
 if __name__ == "__main__":
