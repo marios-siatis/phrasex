@@ -42,6 +42,13 @@ def main():
             rebuild(table,boto3.client("kms"),key,rollback,"phrasex_ci_rollback")
             assert rollback.execute('SELECT "DisplayName" FROM "Users"').fetchone()[0] == "Edited after cutover"
             assert rollback.execute("SELECT accesstoken FROM instagramaccounts").fetchone()[0] == "fake-access"
+            # Explicitly restored IDs must not collide with the next SQL write.
+            from psycopg import sql
+            for name in ("categories", "tags", "textquotes", "instagramaccounts", "scheduledposts"):
+                maximum, following = rollback.execute(sql.SQL(
+                    "SELECT max(id), nextval(pg_get_serial_sequence(%s,'id')) FROM {}"
+                ).format(sql.Identifier(name)), (name,)).fetchone()
+                assert following == maximum + 1, f"Sequence not restored for {name}"
         with patch.dict(os.environ, PGDATABASE="phrasex_ci_rollback"):
             run("verify",key)
         table.update_item(Key=user_key,UpdateExpression="SET displayName=:n",ExpressionAttributeValues={":n":"Fixture"})

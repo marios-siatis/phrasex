@@ -1,15 +1,15 @@
 -- Disposable CI database. No production data.
 CREATE TABLE "Users" ("Id" uuid primary key, "Email" text, "DisplayName" text, "PasswordHash" text, "IsAdmin" boolean);
 CREATE TABLE "AppUserCategory" ("AppUserId" uuid, "CategoriesId" int);
-CREATE TABLE categories (id int primary key, name text);
-CREATE TABLE tags (id int primary key, name text);
+CREATE TABLE categories (id serial primary key, name text);
+CREATE TABLE tags (id serial primary key, name text);
 CREATE TABLE collections (id uuid primary key, name text, createdat timestamp, createdbyid uuid);
 CREATE TABLE collectionquoteimages (collectionsid uuid, quoteimagesid uuid);
 CREATE TABLE quoteimages (id uuid primary key, quote text, author text, category text, sourceimageurl text, finalimageurl text, attribution text, logoname text, createdat timestamp, createdbyid uuid);
 CREATE TABLE quoteimagetags (quoteimagesid uuid, tagsid int);
-CREATE TABLE instagramaccounts (id int primary key, instagramuserid text, displayname text, accesstoken text, refreshtoken text, createdat timestamp);
-CREATE TABLE scheduledposts (id int primary key, posted boolean, quoteimageid uuid, instagramaccountid int, scheduledat timestamp, createdat timestamp, instagrammediaid text);
-CREATE TABLE textquotes (id int primary key, quote text, author text, category text);
+CREATE TABLE instagramaccounts (id serial primary key, instagramuserid text, displayname text, accesstoken text, refreshtoken text, createdat timestamp);
+CREATE TABLE scheduledposts (id serial primary key, posted boolean, quoteimageid uuid, instagramaccountid int, scheduledat timestamp, createdat timestamp, instagrammediaid text);
+CREATE TABLE textquotes (id serial primary key, quote text, author text, category text);
 CREATE TABLE sitebrandings (id uuid primary key, title text, description text, logoname text);
 INSERT INTO "Users" VALUES ('00000000-0000-0000-0000-000000000001','fixture@example.test','Fixture','fixture-hash',true);
 INSERT INTO categories VALUES (1,'Love');
