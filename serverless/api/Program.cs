@@ -10,6 +10,8 @@ using PhraseX.Api;
 using PhraseX.Serverless.Data;
 
 var builder = WebApplication.CreateBuilder(args);
+// OAuth callbacks carry short-lived codes and state in their query string.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 var config = builder.Configuration;
 if (config["API_CONFIG_SECRET"] is string secretId)
 {
