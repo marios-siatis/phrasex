@@ -11,7 +11,8 @@ Status: in progress. The existing production website and publisher remain author
 ## 2. Data and migration
 
 - [x] Add source mapping and a repeatable import command with conditional writes, encrypted credential handling and per-source-item comparison.
-- [ ] Check destination-only records, run restore reconciliation and rehearse rollback.
+- [x] Detect duplicate mapped keys, orphan relationships, missing and destination-only items during migration verification.
+- [ ] Run restore reconciliation and rehearse rollback.
 
 - [ ] Complete DynamoDB repositories, indexes, pagination, ownership checks and transactional uniqueness for every current entity and relationship.
 - [ ] Integrate encrypted Instagram credentials with restricted key access and rotation.

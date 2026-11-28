@@ -5,6 +5,8 @@ checks source mappings. Apply performs conditional inserts. Verify compares
 every mapped source field against its stored value, including protected tokens.
 """
 import argparse
+import hashlib
+import sqlite3
 from datetime import timezone
 from decimal import Decimal
 
@@ -74,6 +76,46 @@ def records(kind, row, preferences, credentials):
         raise ValueError("Unsupported source table")
 
 
+class Manifest:
+    """Temporary disk-backed inventory of key digests for a single frozen snapshot."""
+
+    def __init__(self):
+        self.db = sqlite3.connect("")
+        self.db.executescript("CREATE TABLE keys (id BLOB PRIMARY KEY); CREATE TABLE refs (id BLOB PRIMARY KEY);")
+
+    @staticmethod
+    def digest(pk, sk):
+        return hashlib.sha256((pk + "\0" + sk).encode()).digest()
+
+    def add(self, pk, sk):
+        try:
+            self.db.execute("INSERT INTO keys VALUES (?)", (self.digest(pk, sk),))
+        except sqlite3.IntegrityError:
+            raise ValueError("Source rows map to the same destination key") from None
+
+    def reference(self, pk, sk):
+        self.db.execute("INSERT OR IGNORE INTO refs VALUES (?)", (self.digest(pk, sk),))
+
+    def check_links(self):
+        missing = self.db.execute("SELECT count(*) FROM refs LEFT JOIN keys USING(id) WHERE keys.id IS NULL").fetchone()[0]
+        if missing:
+            raise ValueError(f"{missing} referenced records are missing")
+
+    def reconcile(self, table):
+        options = dict(ConsistentRead=True, ProjectionExpression="pk, sk")
+        while True:
+            page = table.scan(**options)
+            for key in page["Items"]:
+                removed = self.db.execute("DELETE FROM keys WHERE id=?", (self.digest(key["pk"], key["sk"]),))
+                if removed.rowcount != 1:
+                    raise ValueError("Unexpected destination record")
+            if not page.get("LastEvaluatedKey"):
+                break
+            options["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+        if self.db.execute("SELECT 1 FROM keys LIMIT 1").fetchone():
+            raise ValueError("Missing destination record")
+
+
 def main():
     import boto3
     import psycopg
@@ -88,6 +130,7 @@ def main():
         parser.error("--key-arn is required for apply or verify")
     table = boto3.resource("dynamodb").Table("phrasex-staging-serverless") if live else None
     kms = boto3.client("kms") if live else None
+    manifest = Manifest()
 
     def credentials(ident, r):
         result = item(f"INSTAGRAM#{ident}", "CREDENTIALS")
@@ -118,6 +161,8 @@ def main():
         for row in conn.execute(sql.SQL("SELECT * FROM public.{}").format(sql.Identifier(names["appusercategory"]))):
             row = {k.lower():v for k,v in row.items()}
             preferences.setdefault(row["appuserid"], []).append(row["categoriesid"])
+            manifest.reference(f"USER#{row['appuserid']}", "PROFILE")
+            manifest.reference("CATEGORIES", f"CATEGORY#{row['categoriesid']:010}")
         for kind in ("users","categories","tags","quoteimages","textquotes","sitebrandings","instagramaccounts",
                      "scheduledposts","quoteimagetags","collections","collectionquoteimages"):
             query = sql.SQL("SELECT * FROM public.{}").format(sql.Identifier(names[kind]))
@@ -129,8 +174,19 @@ def main():
                 for row in cursor:
                     if kind == "collectionquoteimages" and row["owner"] is None:
                         raise ValueError("Orphan collection membership")
+                    fields = {k.lower(): v for k,v in row.items()}
+                    if kind in ("collections", "quoteimages"):
+                        manifest.reference(f"USER#{fields['createdbyid']}", "PROFILE")
+                    if kind in ("collectionquoteimages", "quoteimagetags"):
+                        manifest.reference(f"QUOTE#{fields['quoteimagesid']}", "META")
+                    if kind == "quoteimagetags":
+                        manifest.reference("TAGS", str(fields["tagsid"]))
+                    if kind == "scheduledposts":
+                        manifest.reference(f"QUOTE#{fields['quoteimageid']}", "META")
+                        manifest.reference(f"INSTAGRAM#{fields['instagramaccountid']}", "META")
                     for record in records(kind, row, preferences, credentials):
                         key = {f:record[f] for f in ("pk","sk")}
+                        manifest.add(**key)
                         if live:
                             existing = table.get_item(Key=key, ConsistentRead=True).get("Item")
                             if existing is None and args.mode == "apply":
@@ -139,6 +195,9 @@ def main():
                                 raise ValueError(f"Destination mismatch in {kind}")
                     count += 1
             print(kind, count)
+        manifest.check_links()
+        if args.mode == "verify":
+            manifest.reconcile(table)
 
 
 if __name__ == "__main__":

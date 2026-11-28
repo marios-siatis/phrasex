@@ -1,10 +1,32 @@
 import unittest
 from datetime import datetime, timezone
 from uuid import uuid4
-from import_data import records
+from import_data import Manifest, records
+from unittest.mock import Mock
 
 
 class MappingTests(unittest.TestCase):
+    def test_manifest_detects_collisions_and_orphans(self):
+        manifest = Manifest()
+        manifest.add("USER#1", "PROFILE")
+        with self.assertRaisesRegex(ValueError, "same destination key"):
+            manifest.add("USER#1", "PROFILE")
+        manifest.reference("QUOTE#2", "META")
+        with self.assertRaisesRegex(ValueError, "referenced records"):
+            manifest.check_links()
+        manifest.add("QUOTE#2", "META")
+        manifest.check_links()
+
+    def test_verification_checks_later_pages_for_unexpected_rows(self):
+        manifest = Manifest()
+        manifest.add("USER#1", "PROFILE")
+        expected = dict(pk="USER#1", sk="PROFILE")
+        table = Mock()
+        table.scan.side_effect = [dict(Items=[expected], LastEvaluatedKey=expected),
+                                  dict(Items=[dict(pk="POST#2", sk="META")])]
+        with self.assertRaisesRegex(ValueError, "Unexpected destination"):
+            manifest.reconcile(table)
+        self.assertEqual(table.scan.call_args.kwargs["ExclusiveStartKey"], expected)
     def test_catalog_indexes_public_fields_and_keeps_source_metadata_private(self):
         row = dict(id=uuid4(), quote="Love", author="Zoë", category="Art", createdbyid=uuid4(),
                    createdat=datetime.now(timezone.utc), logoname="brand.png", sourceimageurl="source",
