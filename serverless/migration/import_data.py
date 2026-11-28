@@ -44,7 +44,8 @@ def records(kind, row, preferences, credentials):
     elif kind == "collections":
         yield item(f"USER#{r['createdbyid']}", f"COLLECTION#{ident}", name=r["name"], createdAt=r["createdat"])
     elif kind == "collectionquoteimages":
-        yield item(f"USER#{r['owner']}#COLLECTION#{r['collectionsid']}", f"IMAGE#{r['quoteimagesid']}")
+        owner_key = f"USER#{r['owner']}#COLLECTION#{r['collectionsid']}"
+        yield item(owner_key, f"IMAGE#{r['quoteimagesid']}", indexPk=f"MEMBERSHIPS#{r['quoteimagesid']}", indexSk=owner_key)
     elif kind == "quoteimagetags":
         yield item(f"QUOTE#{r['quoteimagesid']}", f"TAG#{r['tagsid']}")
         yield item(f"TAG#{r['tagsid']}", f"QUOTE#{r['quoteimagesid']}")
@@ -54,6 +55,8 @@ def records(kind, row, preferences, credentials):
         yield item(f"INSTAGRAM_USER#{r['instagramuserid']}", "ACCOUNT", accountId=ident)
         yield credentials(ident, r)
     elif kind == "scheduledposts":
+        yield item(f"QUOTE#{r['quoteimageid']}", f"POST#{ident}")
+        yield item(f"INSTAGRAM#{r['instagramaccountid']}", f"POST#{ident}")
         if not r["posted"]:
             yield item(f"ACTIVE#{r['quoteimageid']}", "POST", postId=ident)
         yield item(f"POST#{ident}", "META", version=1, indexPk="POST_DIRECTORY", indexSk=f"POST#{ident}", status="published" if r["posted"] else "pending",

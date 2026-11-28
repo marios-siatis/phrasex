@@ -24,7 +24,7 @@ internal static class CatalogRoutes
                 {
                     var id = index["quoteId"].S;
                     var quote = await Get("QUOTE#" + id, "META");
-                    if (quote.Count == 0) continue;
+                    if (quote.Count == 0 || quote.ContainsKey("deleting")) continue;
                     var text = quote["quote"].S;
                     var author = quote["author"].S;
                     var category = quote["category"].S;

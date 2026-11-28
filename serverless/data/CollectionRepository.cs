@@ -59,11 +59,12 @@ public sealed class CollectionRepository(IAmazonDynamoDB db, string tableName)
                 new() { ConditionCheck = new ConditionCheck
                 {
                     TableName = tableName, Key = new() { ["pk"] = S($"QUOTE#{quoteId:D}"), ["sk"] = S("META") },
-                    ConditionExpression = "attribute_exists(pk)"
+                    ConditionExpression = "attribute_exists(pk) AND attribute_not_exists(deleting)"
                 } },
                 new() { Put = new Put
                 {
-                    TableName = tableName, Item = new() { ["pk"] = S(MembershipKey(owner, collectionId)), ["sk"] = S($"IMAGE#{quoteId:D}") },
+                    TableName = tableName, Item = new() { ["pk"] = S(MembershipKey(owner, collectionId)), ["sk"] = S($"IMAGE#{quoteId:D}"),
+                        ["indexPk"] = S($"MEMBERSHIPS#{quoteId:D}"), ["indexSk"] = S(MembershipKey(owner,collectionId)) },
                 } }
             }
         }, ct);

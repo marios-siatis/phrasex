@@ -31,7 +31,7 @@ internal static class StudioRoutes
         {
             var id = images ? row["quoteId"].S : row["sk"].S;
             var data = images ? (await db.GetItemAsync(table, Key("QUOTE#" + id,"META"), true, ct)).Item : row;
-            if (data.Count > 0) yield return new(images ? "image" : "text", id, data["quote"].S,
+            if (data.Count > 0 && !data.ContainsKey("deleting")) yield return new(images ? "image" : "text", id, data["quote"].S,
                 data["author"].S, data["category"].S, data.GetValueOrDefault("finalImageUrl")?.S);
         }
     }
@@ -111,14 +111,7 @@ internal static class StudioRoutes
                 ["finalImageUrl"]=image,["sourceImageUrl"]=input.ImageUrl,["createdAt"]=now.ToString("O"),["logoName"]=logo,["createdById"]=owner })
                 meta[field]=new(value);
             if (input.Attribution != null) meta["attribution"]=new(input.Attribution);
-            var indexes = new HashSet<string> { "CATALOG#ALL" };
-            foreach (var value in new[]{quote,author,category})
-            {
-                var runes = value.ToLowerInvariant().EnumerateRunes().ToArray();
-                for (int i=0;i<runes.Length;i++)
-                    for (int n=1;n<=3 && i+n<=runes.Length;n++)
-                        indexes.Add("CATALOG#GRAM#" + string.Concat(runes[i..(i+n)]));
-            }
+            var indexes = CatalogKeys(quote,author,category);
             var writes = indexes.Select(pk => { var row=Key(pk,stamp); row["quoteId"]=new(id); return row; }).ToList();
             foreach (var tag in request.Query["tags"].ToString().Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct())
             {
@@ -140,5 +133,18 @@ internal static class StudioRoutes
             var user=(await db.GetItemAsync(table,Key("USER#"+owner,"PROFILE"),ct)).Item;
             return Results.Created($"/api/quotes/{id}",new {id,quote,author,finalImageUrl=image,input.Attribution,creator=user["displayName"].S});
         });
+    }
+
+    internal static HashSet<string> CatalogKeys(params string[] fields)
+    {
+        var indexes = new HashSet<string> { "CATALOG#ALL" };
+        foreach (var value in fields)
+        {
+            var runes = value.ToLowerInvariant().EnumerateRunes().ToArray();
+            for (int i=0;i<runes.Length;i++)
+                for (int n=1;n<=3 && i+n<=runes.Length;n++)
+                    indexes.Add("CATALOG#GRAM#" + string.Concat(runes[i..(i+n)]));
+        }
+        return indexes;
     }
 }

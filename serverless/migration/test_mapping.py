@@ -42,7 +42,8 @@ class MappingTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         row = dict(id=13, posted=True, instagrammediaid="existing", scheduledat=now,
                    createdat=now, instagramaccountid=12, quoteimageid=uuid4())
-        result, = records("scheduledposts", row, {}, None)
+        *references, result = records("scheduledposts", row, {}, None)
+        self.assertEqual(len(references), 2)
         self.assertEqual((result["pk"], result["status"], result["mediaId"]), ("POST#13","published","existing"))
 
     def test_identity_and_preferences_survive_import(self):

@@ -40,6 +40,8 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
                 new() { Put = reservation },
                 new() { ConditionCheck = Exists($"QUOTE#{post.QuoteImageId:D}") },
                 new() { ConditionCheck = Exists($"INSTAGRAM#{post.InstagramAccountId}") },
+                Reference($"QUOTE#{post.QuoteImageId:D}",post.Id),
+                Reference($"INSTAGRAM#{post.InstagramAccountId}",post.Id),
                 OutboxPut(post.Id, 1, "upsert", post.ScheduledAt)
             }
         }, ct);
@@ -47,6 +49,9 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
 
     private ConditionCheck Exists(string pk) => new() { TableName=tableName,
         Key=new() { ["pk"]=S(pk), ["sk"]=S("META") }, ConditionExpression="attribute_exists(pk) AND attribute_not_exists(deleting)" };
+
+    private TransactWriteItem Reference(string parent, int post) => new() { Put=new Put { TableName=tableName,
+        Item=new() { ["pk"]=S(parent), ["sk"]=S(PostKey(post)) } } };
 
     public async Task RescheduleAsync(int id, long expectedVersion, DateTimeOffset scheduledAt, CancellationToken ct = default, int? account = null)
     {
@@ -72,6 +77,7 @@ public sealed class ScheduledPostRepository(IAmazonDynamoDB db, string tableName
             update.UpdateExpression += ", instagramAccountId = :account";
             update.ExpressionAttributeValues[":account"] = N(account.Value);
             transaction.TransactItems.Add(new() { ConditionCheck=Exists($"INSTAGRAM#{account.Value}") });
+            transaction.TransactItems.Add(Reference($"INSTAGRAM#{account.Value}",id));
         }
         await db.TransactWriteItemsAsync(transaction,ct);
     }
