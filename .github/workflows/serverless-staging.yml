@@ -46,4 +46,6 @@ jobs:
           terraform plan -out="$RUNNER_TEMP/staging.plan" -input=false
       - if: inputs.apply
         working-directory: serverless/infra
-        run: terraform apply "$RUNNER_TEMP/staging.plan"
+        run: |
+          terraform apply "$RUNNER_TEMP/staging.plan"
+          sh ../check-api.sh "$(terraform output -raw staging_api)"
